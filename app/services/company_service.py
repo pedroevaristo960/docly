@@ -5,7 +5,6 @@ from fastapi import HTTPException
 from app.models.company import Company
 from app.repositories.company_repository import CompanyRepository
 
-
 class CompanyService:
 
     def __init__(self):

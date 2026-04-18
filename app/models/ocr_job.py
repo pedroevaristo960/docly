@@ -1,11 +1,21 @@
-from datetime import datetime, timezone
+from datetime import datetime
+import enum
 
 from sqlalchemy.orm import DeclarativeBase, relationship, Mapped, mapped_column
-from sqlalchemy import Integer, String, DateTime, ForeignKey
+from sqlalchemy import Integer, String, DateTime, ForeignKey, Enum
 from sqlalchemy.sql import func
+
 
 class Base(DeclarativeBase):
     pass
+
+
+class OCRStatus(str, enum.Enum):
+    pending = "pending"
+    processing = "processing"
+    completed = "completed"
+    failed = "failed"
+
 
 class OCRJob(Base):
     __tablename__ = "ocr_jobs"
@@ -18,12 +28,16 @@ class OCRJob(Base):
         index=True
     )
 
-    status: Mapped[str] = mapped_column(
-        String(50),
+    status: Mapped[OCRStatus] = mapped_column(
+        Enum(OCRStatus),
+        default=OCRStatus.pending,
         nullable=False,
-        index=True,
-        default="pending"
+        index=True
     )
+
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    result_text: Mapped[str | None] = mapped_column(String, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
