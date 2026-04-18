@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+
+from app.routes.ai_extraction_routes import router as ai_extraction_router
+from app.routes.company_routes import router as company_router
+from app.routes.document_routes import router as document_router
+from app.routes.invoice_item_routes import router as invoice_item_router
+from app.routes.invoice_routes import router as invoice_router
+from app.routes.ocr_job_routes import router as ocr_job_router
+from app.routes.user_routes import router as user_router
+
+app = FastAPI(
+    title="Docly API",
+    version="1.0.0",
+    description="Backend limpo e escalável com FastAPI + SQLAlchemy"
+)
+
+# 🔗 Rotas
+app.include_router(ai_extraction_router, prefix="/api")
+app.include_router(company_router, prefix="/api")
+app.include_router(document_router, prefix="/api")
+app.include_router(invoice_item_router, prefix="/api")
+app.include_router(invoice_router, prefix="/api")
+app.include_router(ocr_job_router, prefix="/api")
+app.include_router(user_router, prefix="/api")
+
+
+# 🧪 Health check
+@app.get("/")
+def root():
+    return {
+        "message": "API is running 🚀",
+        "status": "ok"
+    }
