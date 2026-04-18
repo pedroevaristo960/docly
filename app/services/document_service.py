@@ -1,54 +1,32 @@
-# services/document_service.py
-from sqlalchemy.orm import Session
-from fastapi import HTTPException
-
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.document import Document
 from app.repositories.document_repository import DocumentRepository
-
+from app.core.errors import NotFoundError
 
 class DocumentService:
-
     def __init__(self):
         self.repo = DocumentRepository()
 
-    def create_document(self, db: Session, data):
+    async def create(self, db: AsyncSession, data) -> Document:
         document = Document(**data.model_dump())
-        return self.repo.create(db, document)
+        return await self.repo.create(db, document)
 
-    def get_document(self, db: Session, document_id: int):
-        doc = self.repo.get_by_id(db, document_id)
+    async def get_by_id(self, db: AsyncSession, document_id: int) -> Document:
+        document = await self.repo.get_by_id(db, document_id)
+        if not document:
+            raise NotFoundError("Documento não encontrado")
+        return document
 
-        if not doc:
-            raise HTTPException(status_code=404, detail="Document not found")
+    async def get_all(self, db: AsyncSession) -> list[Document]:
+        return await self.repo.get_all(db)
 
-        return doc
+    async def update_by_id(self, db: AsyncSession, document_id: int, data) -> Document:
+        document = await self.get_by_id(db, document_id)
+        for key, value in data.model_dump(exclude_unset=True).items():
+            setattr(document, key, value)
+        return await self.repo.update(db, document)
 
-    def get_all_documents(self, db: Session):
-        return self.repo.get_all(db)
-
-    def get_documents_by_company(self, db: Session, company_id: int):
-        return self.repo.get_by_company(db, company_id)
-
-    def update_document(self, db: Session, document_id: int, data):
-        doc = self.repo.get_by_id(db, document_id)
-
-        if not doc:
-            raise HTTPException(status_code=404, detail="Document not found")
-
-        for k, v in data.model_dump(exclude_unset=True).items():
-            setattr(doc, k, v)
-
-        return self.repo.update(db, doc)
-
-    def delete_document(self, db: Session, document_id: int):
-        doc = self.repo.get_by_id(db, document_id)
-
-        if not doc:
-            raise HTTPException(status_code=404, detail="Document not found")
-
-        self.repo.delete(db, doc)
-        return {"message": "Document deleted"}
-
-    def delete_all_documents(self, db: Session):
-        self.repo.delete_all(db)
-        return {"message": "All documents deleted"}
+    async def delete_by_id(self, db: AsyncSession, document_id: int):
+        document = await self.get_by_id(db, document_id)
+        await self.repo.delete(db, document)
+        return {"message": "Documento apagado"}

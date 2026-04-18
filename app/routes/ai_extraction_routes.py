@@ -1,57 +1,41 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
-from app.controllers.document_controller import DocumentController, AIExtractionController
+from app.core.security import get_current_user
+from app.models.user import User
+from app.services.ai_extraction_service import AIExtractionService
+from app.schemas.ai_extraction_schema import AIExtractionCreate, AIExtractionUpdate, AIExtractionResponse
+from app.core.errors import NotFoundError
 
-router = APIRouter()
+router = APIRouter(tags=["AI Extractions"])
+service = AIExtractionService()
 
-doc_controller = DocumentController()
-ai_controller = AIExtractionController()
+@router.post("/ai-extractions", response_model=AIExtractionResponse, status_code=status.HTTP_201_CREATED)
+async def create_extraction(data: AIExtractionCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.create(db, data)
 
+@router.get("/ai-extractions/{extraction_id}", response_model=AIExtractionResponse)
+async def get_extraction(extraction_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.get_by_id(db, extraction_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-# 📄 Document Routes
-@router.post("/documents")
-def create_document(data: dict, db: Session = Depends(get_db)):
-    return doc_controller.create(db, data)
+@router.get("/ai-extractions", response_model=List[AIExtractionResponse])
+async def get_extractions(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.get_all(db)
 
+@router.put("/ai-extractions/{extraction_id}", response_model=AIExtractionResponse)
+async def update_extraction(extraction_id: int, data: AIExtractionUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.update_by_id(db, extraction_id, data)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.get("/documents/{doc_id}")
-def get_document(doc_id, db: Session = Depends(get_db)):
-    return doc_controller.get(db, doc_id)
-
-
-@router.get("/documents")
-def get_documents(db: Session = Depends(get_db)):
-    return doc_controller.get_all(db)
-
-
-@router.delete("/documents/{doc_id}")
-def delete_document(doc_id, db: Session = Depends(get_db)):
-    return doc_controller.delete(db, doc_id)
-
-
-# 🤖 AI Routes
-@router.post("/ai-extractions")
-def create_extraction(data: dict, db: Session = Depends(get_db)):
-    return ai_controller.create(db, data)
-
-
-@router.get("/ai-extractions/{item_id}")
-def get_extraction(item_id, db: Session = Depends(get_db)):
-    return ai_controller.get(db, item_id)
-
-
-@router.get("/ai-extractions")
-def get_all_extractions(db: Session = Depends(get_db)):
-    return ai_controller.get_all(db)
-
-
-@router.get("/documents/{document_id}/ai-extractions")
-def get_by_document(document_id, db: Session = Depends(get_db)):
-    return ai_controller.get_by_document(db, document_id)
-
-
-@router.delete("/ai-extractions/{item_id}")
-def delete_extraction(item_id, db: Session = Depends(get_db)):
-    return ai_controller.delete(db, item_id)
+@router.delete("/ai-extractions/{extraction_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_extraction(extraction_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        await service.delete_by_id(db, extraction_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

@@ -1,11 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import DateTime, ForeignKey, String, Integer, Enum
 from sqlalchemy.sql import func
 
-class Base(DeclarativeBase):
-    pass
+from app.models.base import Base
 
 class User(Base):
     __tablename__ = "users"

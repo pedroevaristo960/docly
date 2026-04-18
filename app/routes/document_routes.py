@@ -1,45 +1,41 @@
-# routes/document_routes.py
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.user import User
 from app.services.document_service import DocumentService
-from app.schemas.document import DocumentCreate, DocumentUpdate
+from app.schemas.document_schema import DocumentCreate, DocumentUpdate, DocumentResponse
+from app.core.errors import NotFoundError
 
-router = APIRouter()
+router = APIRouter(tags=["Documents"])
 service = DocumentService()
 
+@router.post("/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+async def create_document(data: DocumentCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.create(db, data)
 
-@router.post("/documents")
-def create_document(data: DocumentCreate, db: Session = Depends(get_db)):
-    return service.create_document(db, data)
+@router.get("/documents/{document_id}", response_model=DocumentResponse)
+async def get_document(document_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.get_by_id(db, document_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
+@router.get("/documents", response_model=List[DocumentResponse])
+async def get_documents(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.get_all(db)
 
-@router.get("/documents/{document_id}")
-def get_document(document_id: int, db: Session = Depends(get_db)):
-    return service.get_document(db, document_id)
+@router.put("/documents/{document_id}", response_model=DocumentResponse)
+async def update_document(document_id: int, data: DocumentUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.update_by_id(db, document_id, data)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-
-@router.get("/documents")
-def get_documents(db: Session = Depends(get_db)):
-    return service.get_all_documents(db)
-
-
-@router.get("/companies/{company_id}/documents")
-def get_by_company(company_id: int, db: Session = Depends(get_db)):
-    return service.get_documents_by_company(db, company_id)
-
-
-@router.put("/documents/{document_id}")
-def update_document(document_id: int, data: DocumentUpdate, db: Session = Depends(get_db)):
-    return service.update_document(db, document_id, data)
-
-
-@router.delete("/documents/{document_id}")
-def delete_document(document_id: int, db: Session = Depends(get_db)):
-    return service.delete_document(db, document_id)
-
-
-@router.delete("/documents")
-def delete_all_documents(db: Session = Depends(get_db)):
-    return service.delete_all_documents(db)
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(document_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        await service.delete_by_id(db, document_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

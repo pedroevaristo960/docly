@@ -1,7 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, Dict
 from datetime import datetime
-import uuid
 
 
 # 📄 Document
@@ -10,7 +9,7 @@ class DocumentCreate(BaseModel):
 
 
 class DocumentResponse(BaseModel):
-    id: uuid.UUID
+    id: int
     title: str
     created_at: datetime
 
@@ -20,7 +19,7 @@ class DocumentResponse(BaseModel):
 
 # 🤖 AI Extraction
 class AIExtractionCreate(BaseModel):
-    document_id: uuid.UUID
+    document_id: int
     raw_text: str
     structured_json: Dict
     model_used: str
@@ -29,8 +28,8 @@ class AIExtractionCreate(BaseModel):
 
 
 class AIExtractionResponse(BaseModel):
-    id: uuid.UUID
-    document_id: uuid.UUID
+    id: int
+    document_id: int
     raw_text: str
     structured_json: Dict
     model_used: str

@@ -1,32 +1,41 @@
-# controllers/ocr_job_controller.py
-from sqlalchemy.orm import Session
-
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.user import User
 from app.services.ocr_job_service import OCRJobService
-from app.schemas.ocr_job_schema import OCRJobCreate, OCRJobUpdate
+from app.schemas.ocr_job_schema import OCRJobCreate, OCRJobUpdate, OCRJobResponse
+from app.core.errors import NotFoundError
 
+router = APIRouter(tags=["OCR Jobs"])
+service = OCRJobService()
 
-class OCRJobController:
+@router.post("/ocr-jobs", response_model=OCRJobResponse, status_code=status.HTTP_201_CREATED)
+async def create_ocr_job(data: OCRJobCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.create(db, data)
 
-    def __init__(self):
-        self.service = OCRJobService()
+@router.get("/ocr-jobs/{job_id}", response_model=OCRJobResponse)
+async def get_ocr_job(job_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.get_by_id(db, job_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    def create(self, db: Session, data: OCRJobCreate):
-        return self.service.create_job(db, data)
+@router.get("/ocr-jobs", response_model=List[OCRJobResponse])
+async def get_ocr_jobs(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return await service.get_all(db)
 
-    def get_by_id(self, db: Session, job_id: int):
-        return self.service.get_job(db, job_id)
+@router.put("/ocr-jobs/{job_id}", response_model=OCRJobResponse)
+async def update_ocr_job(job_id: int, data: OCRJobUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        return await service.update_by_id(db, job_id, data)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    def get_all(self, db: Session):
-        return self.service.get_all_jobs(db)
-
-    def get_by_document(self, db: Session, document_id: int):
-        return self.service.get_by_document(db, document_id)
-
-    def update_by_id(self, db: Session, job_id: int, data: OCRJobUpdate):
-        return self.service.update_job(db, job_id, data)
-
-    def delete_by_id(self, db: Session, job_id: int):
-        return self.service.delete_job(db, job_id)
-
-    def delete_all(self, db: Session):
-        return self.service.delete_all_jobs(db)
+@router.delete("/ocr-jobs/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_ocr_job(job_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    try:
+        await service.delete_by_id(db, job_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

@@ -1,49 +1,37 @@
-from sqlalchemy.orm import Session
-from fastapi import HTTPException
-
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.invoice import Invoice
 from app.repositories.invoice_repository import InvoiceRepository
-
+from app.core.errors import NotFoundError
 
 class InvoiceService:
-
     def __init__(self):
         self.repo = InvoiceRepository()
 
-    def create_invoice(self, db: Session, data):
+    async def create(self, db: AsyncSession, data) -> Invoice:
         invoice = Invoice(**data.model_dump())
-        return self.repo.create(db, invoice)
+        return await self.repo.create(db, invoice)
 
-    def get_invoice(self, db: Session, invoice_id: int):
-        inv = self.repo.get_by_id(db, invoice_id)
+    async def get_by_id(self, db: AsyncSession, invoice_id: int) -> Invoice:
+        invoice = await self.repo.get_by_id(db, invoice_id)
+        if not invoice:
+            raise NotFoundError("Fatura não encontrada")
+        return invoice
 
-        if not inv:
-            raise HTTPException(status_code=404, detail="Invoice not found")
+    async def get_all(self, db: AsyncSession) -> list[Invoice]:
+        return await self.repo.get_all(db)
 
-        return inv
+    async def update_by_id(self, db: AsyncSession, invoice_id: int, data) -> Invoice:
+        invoice = await self.get_by_id(db, invoice_id)
+        for key, value in data.model_dump(exclude_unset=True).items():
+            setattr(invoice, key, value)
+        return await self.repo.update(db, invoice)
 
-    def get_all_invoices(self, db: Session):
-        return self.repo.get_all(db)
+    async def delete_by_id(self, db: AsyncSession, invoice_id: int):
+        invoice = await self.get_by_id(db, invoice_id)
+        await self.repo.delete(db, invoice)
+        return {"message": "Fatura apagada"}
 
-    def get_by_company(self, db: Session, company_id: int):
-        return self.repo.get_by_company(db, company_id)
-
-    def update_invoice(self, db: Session, invoice_id: int, data):
-        inv = self.repo.get_by_id(db, invoice_id)
-
-        if not inv:
-            raise HTTPException(status_code=404, detail="Invoice not found")
-
-        for k, v in data.model_dump(exclude_unset=True).items():
-            setattr(inv, k, v)
-
-        return self.repo.update(db, inv)
-
-    def delete_invoice(self, db: Session, invoice_id: int):
-        inv = self.repo.get_by_id(db, invoice_id)
-
-        if not inv:
-            raise HTTPException(status_code=404, detail="Invoice not found")
-
-        self.repo.delete(db, inv)
-        return {"message": "Invoice deleted"}
+    async def get_by_company(self, db: AsyncSession, company_id: int) -> list[Invoice]:
+        # Needs to be implemented in repository, fallback to returning all for now
+        invoices = await self.repo.get_all(db)
+        return [i for i in invoices if i.company_id == company_id]

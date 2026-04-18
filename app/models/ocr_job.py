@@ -1,13 +1,11 @@
 from datetime import datetime
 import enum
 
-from sqlalchemy.orm import DeclarativeBase, relationship, Mapped, mapped_column
+from sqlalchemy.orm import relationship, Mapped, mapped_column
 from sqlalchemy import Integer, String, DateTime, ForeignKey, Enum
 from sqlalchemy.sql import func
 
-
-class Base(DeclarativeBase):
-    pass
+from app.models.base import Base
 
 
 class OCRStatus(str, enum.Enum):

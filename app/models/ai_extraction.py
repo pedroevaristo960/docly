@@ -1,53 +1,23 @@
 from datetime import datetime
-import uuid
 
-from sqlalchemy.orm import DeclarativeBase, relationship, Mapped, mapped_column
-from sqlalchemy import Integer, String, DateTime, Float, Text, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.orm import relationship, Mapped, mapped_column
+from sqlalchemy import Integer, String, DateTime, Float, Text, ForeignKey, JSON
 from sqlalchemy.sql import func
 
-
-class Base(DeclarativeBase):
-    pass
-
-
-class Document(Base):
-    __tablename__ = "documents"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        primary_key=True,
-        default=uuid.uuid4,
-        index=True
-    )
-
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False
-    )
-
-    ai_extractions = relationship(
-        "AIExtraction",
-        back_populates="document",
-        cascade="all, delete-orphan"
-    )
+from app.models.base import Base
 
 
 class AIExtraction(Base):
     __tablename__ = "ai_extractions"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+    id: Mapped[int] = mapped_column(
+        Integer,
         primary_key=True,
-        default=uuid.uuid4,
         index=True
     )
 
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+    document_id: Mapped[int] = mapped_column(
+        Integer,
         ForeignKey("documents.id", ondelete="CASCADE"),
         nullable=False,
         index=True
@@ -55,10 +25,7 @@ class AIExtraction(Base):
 
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
 
-    structured_json: Mapped[dict] = mapped_column(
-        JSONB,
-        nullable=False
-    )
+    structured_json: Mapped[dict] = mapped_column(JSON, nullable=False)
 
     model_used: Mapped[str] = mapped_column(String(100), nullable=False)
 

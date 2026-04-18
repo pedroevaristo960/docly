@@ -1,62 +1,32 @@
-from sqlalchemy.orm import Session
-from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.models.ai_extraction import AIExtraction
+from app.repositories.ai_extraction_repository import AIExtractionRepository
+from app.core.errors import NotFoundError
 
-from app.models.document import Document, AIExtraction
-from app.repositories.document_repository import DocumentRepository, AIExtractionRepository
-
-
-# 📄 Document Service
-class DocumentService:
-
-    def __init__(self):
-        self.repo = DocumentRepository()
-
-    def create(self, db: Session, data):
-        doc = Document(**data.model_dump())
-        return self.repo.create(db, doc)
-
-    def get(self, db: Session, doc_id):
-        doc = self.repo.get(db, doc_id)
-        if not doc:
-            raise HTTPException(404, "Document not found")
-        return doc
-
-    def get_all(self, db: Session):
-        return self.repo.get_all(db)
-
-    def delete(self, db: Session, doc_id):
-        doc = self.repo.get(db, doc_id)
-        if not doc:
-            raise HTTPException(404, "Document not found")
-        self.repo.delete(db, doc)
-        return {"message": "Deleted"}
-
-
-# 🤖 AI Service
 class AIExtractionService:
-
     def __init__(self):
         self.repo = AIExtractionRepository()
 
-    def create(self, db: Session, data):
-        item = AIExtraction(**data.model_dump())
-        return self.repo.create(db, item)
+    async def create(self, db: AsyncSession, data) -> AIExtraction:
+        extraction = AIExtraction(**data.model_dump())
+        return await self.repo.create(db, extraction)
 
-    def get(self, db: Session, item_id):
-        item = self.repo.get(db, item_id)
-        if not item:
-            raise HTTPException(404, "Extraction not found")
-        return item
+    async def get_by_id(self, db: AsyncSession, extraction_id: int) -> AIExtraction:
+        extraction = await self.repo.get_by_id(db, extraction_id)
+        if not extraction:
+            raise NotFoundError("Extração não encontrada")
+        return extraction
 
-    def get_by_document(self, db: Session, document_id):
-        return self.repo.get_by_document(db, document_id)
+    async def get_all(self, db: AsyncSession) -> list[AIExtraction]:
+        return await self.repo.get_all(db)
 
-    def get_all(self, db: Session):
-        return self.repo.get_all(db)
+    async def update_by_id(self, db: AsyncSession, extraction_id: int, data) -> AIExtraction:
+        extraction = await self.get_by_id(db, extraction_id)
+        for key, value in data.model_dump(exclude_unset=True).items():
+            setattr(extraction, key, value)
+        return await self.repo.update(db, extraction)
 
-    def delete(self, db: Session, item_id):
-        item = self.repo.get(db, item_id)
-        if not item:
-            raise HTTPException(404, "Extraction not found")
-        self.repo.delete(db, item)
-        return {"message": "Deleted"}
+    async def delete_by_id(self, db: AsyncSession, extraction_id: int):
+        extraction = await self.get_by_id(db, extraction_id)
+        await self.repo.delete(db, extraction)
+        return {"message": "Extração apagada com sucesso"}

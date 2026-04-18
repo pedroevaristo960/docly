@@ -1,24 +1,19 @@
-# schemas/company.py
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 
-
 class CompanyBase(BaseModel):
-    name: str
-    plan: str = "free"
-    subscription_status: str = "incomplete"
-
+    name: str = Field(..., min_length=2, description="Nome da empresa")
+    plan: str = Field("free", description="Plano de subscrição")
+    subscription_status: str = Field("incomplete")
 
 class CompanyCreate(CompanyBase):
     pass
 
-
 class CompanyUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, min_length=2)
     plan: Optional[str] = None
     subscription_status: Optional[str] = None
-
 
 class CompanyResponse(CompanyBase):
     id: int

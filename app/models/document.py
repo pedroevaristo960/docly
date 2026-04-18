@@ -1,11 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import DateTime, String, Integer, ForeignKey, Enum
 from sqlalchemy.sql import func
 
-class Base(DeclarativeBase):
-    pass
+from app.models.base import Base
 
 class Document(Base):
     __tablename__ = "documents"
@@ -61,6 +60,14 @@ class Document(Base):
         back_populates="document",
         cascade="all, delete-orphan",
         single_parent=True
+    )
+
+    invoice = relationship("Invoice", back_populates="document", uselist=False)
+
+    ai_extractions = relationship(
+        "AIExtraction",
+        back_populates="document",
+        cascade="all, delete-orphan"
     )
 
     company = relationship("Company", lazy="joined")
