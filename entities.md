@@ -77,6 +77,39 @@
 
 ---
 
+## 🧾 6) Invoice
+
+👉 Entidade financeira gerada a partir da extração
+
+### Campos:
+- id
+- company_id
+- document_id
+- supplier_name
+- invoice_number
+- total
+- currency
+- issue_date
+- status (pending, processed, verified)
+- is_verified
+- ai_confidence
+
+---
+
+## 📦 7) InvoiceItem
+
+👉 Linhas de detalhe da fatura
+
+### Campos:
+- id
+- invoice_id
+- description
+- quantity
+- unit_price
+- total
+
+---
+
 # 🧠 RESUMO FINAL (MÍNIMO REAL DO SISTEMA)
 
 ```
@@ -85,4 +118,6 @@ Company
  ├── Documents
  │     ├── OCRJob
  │     └── AIExtraction
+ └── Invoices
+       └── InvoiceItems
 ```

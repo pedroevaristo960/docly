@@ -5,7 +5,8 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.user import User
 from app.services.ai_extraction_service import AIExtractionService
-from app.schemas.ai_extraction_schema import AIExtractionCreate, AIExtractionUpdate, AIExtractionResponse
+from app.services.ai.ai_extraction_service import AIExtractionPipeline
+from app.schemas.ai_extraction_schema import AIExtractionCreate, AIExtractionUpdate, AIExtractionResponse, ProcessDocumentRequest
 from app.core.errors import NotFoundError
 
 router = APIRouter(tags=["AI Extractions"])
@@ -14,6 +15,43 @@ service = AIExtractionService()
 @router.post("/ai-extractions", response_model=AIExtractionResponse, status_code=status.HTTP_201_CREATED)
 async def create_extraction(data: AIExtractionCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     return await service.create(db, data)
+
+@router.post("/ai-extractions/process", response_model=AIExtractionResponse, status_code=status.HTTP_201_CREATED)
+async def process_and_create_extraction(
+    request: ProcessDocumentRequest, 
+    db: AsyncSession = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Example usage of the new AI Service Layer Pipeline.
+    """
+    pipeline = AIExtractionPipeline()
+    
+    try:
+        # Process OCR text through the AI pipeline
+        result = await pipeline.process_document(
+            ocr_text=request.ocr_text, 
+            doc_type=request.doc_type, 
+            model_type=request.model_type,
+            image_url=request.image_url
+        )
+        
+        # Prepare data for the database
+        extraction_data = AIExtractionCreate(
+            document_id=request.document_id,
+            raw_text=request.ocr_text,
+            structured_json=result["structured_json"],
+            model_used=result["model_used"],
+            confidence=result["confidence"]
+        )
+        
+        # Save to DB using existing CRUD service
+        return await service.create(db, extraction_data)
+        
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"AI processing failed: {str(e)}")
 
 @router.get("/ai-extractions/{extraction_id}", response_model=AIExtractionResponse)
 async def get_extraction(extraction_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):

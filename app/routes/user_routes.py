@@ -12,7 +12,7 @@ from app.core.errors import NotFoundError, BadRequestError
 router = APIRouter(tags=["Users"])
 service = UserService()
 
-@router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/users/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(data: UserCreate, db: AsyncSession = Depends(get_db)):
     try:
         return await service.create_user(db, data)

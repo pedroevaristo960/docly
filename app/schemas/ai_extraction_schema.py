@@ -27,6 +27,22 @@ class AIExtractionCreate(BaseModel):
     confidence: float
 
 
+class AIExtractionUpdate(BaseModel):
+    document_id: Optional[int] = None
+    raw_text: Optional[str] = None
+    structured_json: Optional[Dict] = None
+    model_used: Optional[str] = None
+    tokens_used: Optional[int] = None
+    confidence: Optional[float] = None
+
+class ProcessDocumentRequest(BaseModel):
+    document_id: int
+    ocr_text: str = ""
+    doc_type: str = "invoice"
+    model_type: str = "qwen"
+    image_url: Optional[str] = None
+
+
 class AIExtractionResponse(BaseModel):
     id: int
     document_id: int
