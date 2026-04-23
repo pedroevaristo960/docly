@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # 🔐 Core
     DATABASE_URL: str
+    DIRECT_URL: str | None = None
     SECRET_KEY: str = Field(min_length=32)
 
     # 🌍 Ambiente

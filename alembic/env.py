@@ -32,7 +32,10 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 settings = get_settings()
-sqlalchemy_url = os.getenv("ALEMBIC_DATABASE_URL", settings.DATABASE_URL)
+default_url = settings.DIRECT_URL or settings.DATABASE_URL
+if default_url.startswith("postgresql://"):
+    default_url = default_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+sqlalchemy_url = os.getenv("ALEMBIC_DATABASE_URL", default_url)
 config.set_main_option("sqlalchemy.url", sqlalchemy_url.replace('%', '%%'))
 
 target_metadata = Base.metadata

@@ -12,14 +12,14 @@ from app.core.errors import NotFoundError, BadRequestError
 router = APIRouter(tags=["Users"])
 service = UserService()
 
-@router.post("/users/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/user/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(data: UserCreate, db: AsyncSession = Depends(get_db)):
     try:
         return await service.create_user(db, data)
     except BadRequestError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-@router.get("/users/{user_id}", response_model=UserResponse)
+@router.get("/user/{user_id}", response_model=UserResponse)
 async def get_user(
     user_id: int, 
     db: AsyncSession = Depends(get_db),
@@ -37,7 +37,7 @@ async def get_users(
 ):
     return await service.get_all_users(db)
 
-@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/user/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user(
     user_id: int, 
     db: AsyncSession = Depends(get_db),
@@ -48,7 +48,7 @@ async def delete_user(
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.put("/users/{user_id}", response_model=UserResponse)
+@router.put("/user/{user_id}", response_model=UserResponse)
 async def update_user(
     user_id: int, 
     data: UserUpdate, 
@@ -60,7 +60,7 @@ async def update_user(
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.patch("/users/{user_id}/assign-company/{company_id}", response_model=UserResponse)
+@router.patch("/user/{user_id}/assign-company/{company_id}", response_model=UserResponse)
 async def assign_company(
     user_id: int, 
     company_id: int, 

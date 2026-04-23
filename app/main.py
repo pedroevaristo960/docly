@@ -8,6 +8,8 @@ from app.routes.invoice_routes import router as invoice_router
 from app.routes.ocr_job_routes import router as ocr_job_router
 from app.routes.user_routes import router as user_router
 from app.routes.auth_routes import router as auth_router
+from app.routes.export_routes import router as export_router
+from app.routes.dashboard_routes import router as dashboard_router
 
 app = FastAPI(
     title="Docly API",
@@ -24,6 +26,8 @@ app.include_router(invoice_router, prefix="/api")
 app.include_router(ocr_job_router, prefix="/api")
 app.include_router(user_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
+app.include_router(export_router, prefix="/api")
+app.include_router(dashboard_router, prefix="/api")
 
 
 # 🧪 Health check
