@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import Response
 
 from app.routes.ai_extraction_routes import router as ai_extraction_router
 from app.routes.company_routes import router as company_router
@@ -37,3 +38,8 @@ def root():
         "message": "API is running 🚀",
         "status": "ok"
     }
+
+
+@app.head("/")
+def root_head():
+    return Response(status_code=200)
