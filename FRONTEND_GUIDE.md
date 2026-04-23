@@ -1,6 +1,6 @@
 # 📚 Guia Completo - Integração Frontend com Docly API
 
-**API Base:** `http://localhost:8000/api`  
+**API Base:** `https://docly-xy7f.onrender.com`  
 **Versão:** 1.0.0  
 **Data:** 23 de Abril de 2026
 
