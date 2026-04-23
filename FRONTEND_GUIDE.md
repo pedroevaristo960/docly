@@ -1,8 +1,33 @@
 # 📚 Guia Completo - Integração Frontend com Docly API
 
 **API Base:** `https://docly-xy7f.onrender.com`  
-**Versão:** 1.0.0  
-**Data:** 23 de Abril de 2026
+**Versão:** 2.0.0 ✨ **NOVO** - Respostas Padronizadas  
+**Data:** 24 de Abril de 2026
+
+---
+
+## 📋 Seção 0: Mudanças Importantes (Versão 2.0)
+
+### ⚠️ Breaking Changes
+
+1. **DELETE agora retorna 200 OK (não mais 204 No Content)**
+   - Antes: `204 No Content`
+   - Agora: `200 OK` com `DeletedResponse` JSON
+   - Ação necessária: Ajuste status code checks no frontend
+
+2. **Todas as respostas CRUD (POST, PUT, DELETE) estão padronizadas**
+   - POST: `CreatedResponse`
+   - PUT: `UpdatedResponse`
+   - DELETE: `DeletedResponse`
+   - Todas incluem `timestamp` UTC
+
+3. **Campo `text_id` adicionado ao Document**
+   - Novo campo opcional para armazenar ID único do texto extraído
+   - Será preenchido após processamento de IA/OCR
+
+4. **Novo endpoint: Atualizar Plano da Empresa**
+   - `POST /api/companies/{company_id}/plan`
+   - Permite mudar plan, subscription_status e Stripe IDs
 
 ---
 
@@ -170,35 +195,131 @@ Authorization: Bearer {token}
 
 {
   "name": "Acme Corporation",
-  "tax_id": "123456789"
+  "plan": "free",
+  "subscription_status": "incomplete"
 }
 ```
 
-**Response:**
+**Response (201 Created):** ✨ Novo Formato
 
 ```json
 {
-  "id": 1,
-  "name": "Acme Corporation",
-  "tax_id": "123456789",
-  "plan": "free",
-  "subscription_status": "active",
-  "created_at": "2026-04-23T10:30:00Z"
+  "success": true,
+  "message": "Empresa criada com sucesso",
+  "data": {
+    "id": 1,
+    "name": "Acme Corporation",
+    "plan": "free",
+    "subscription_status": "incomplete",
+    "stripe_customer_id": null,
+    "stripe_subscription_id": null,
+    "created_at": "2026-04-24T10:30:00Z",
+    "updated_at": "2026-04-24T10:30:00Z"
+  },
+  "timestamp": "2026-04-24T10:30:00Z"
 }
 ```
 
-### 3.2 - Listar Empresas
+### 3.2 - Atualizar Plano da Empresa ✨ NOVO
+
+Endpoint especializado para atualizar o plano de subscrição e integração com Stripe.
+
+```http
+POST /api/companies/{company_id}/plan
+Content-Type: application/json
+Authorization: Bearer {token}
+
+{
+  "plan": "pro",
+  "subscription_status": "active",
+  "stripe_subscription_id": "sub_1234567890"
+}
+```
+
+**Planos Válidos:** `free`, `pro`, `business`
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Plano atualizado para 'pro' com sucesso",
+  "data": {
+    "id": 1,
+    "name": "Acme Corporation",
+    "plan": "pro",
+    "subscription_status": "active",
+    "stripe_subscription_id": "sub_1234567890",
+    "updated_at": "2026-04-24T10:35:00Z"
+  },
+  "timestamp": "2026-04-24T10:35:00Z"
+}
+```
+
+**JavaScript Example:**
+
+```javascript
+async function updateCompanyPlan(companyId, plan, status) {
+  const response = await fetch(`http://localhost:8000/api/companies/${companyId}/plan`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('token')}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      plan: plan,
+      subscription_status: status
+    })
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message);
+  }
+
+  return await response.json();
+}
+
+// Uso
+try {
+  const result = await updateCompanyPlan(1, 'pro', 'active');
+  console.log('Plano atualizado:', result.data);
+} catch (error) {
+  console.error('Erro:', error.message);
+}
+```
+
+### 3.3 - Listar Empresas
 
 ```http
 GET /api/companies
 Authorization: Bearer {token}
 ```
 
-### 3.3 - Obter Empresa
+### 3.4 - Obter Empresa
 
 ```http
 GET /api/companies/{company_id}
 Authorization: Bearer {token}
+```
+
+### 3.5 - Deletar Empresa ⚠️ Mudado para 200 OK
+
+```http
+DELETE /api/companies/{company_id}
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):** ✨ Novo Formato
+
+```json
+{
+  "success": true,
+  "message": "Empresa apagada com sucesso",
+  "deleted_id": 1,
+  "deleted_at": "2026-04-24T10:40:00Z",
+  "resource_type": "company"
+}
 ```
 
 ---
@@ -209,45 +330,67 @@ Authorization: Bearer {token}
 
 ```http
 POST /api/documents
-Content-Type: multipart/form-data
+Content-Type: application/json
 Authorization: Bearer {token}
 
-file: <file>
-company_id: 1
-```
-
-**Response (201 Created):**
-
-```json
 {
-  "id": 123,
   "company_id": 1,
+  "uploaded_by_user_id": 2,
   "filename": "fatura_abril.pdf",
   "file_type": "application/pdf",
   "storage_path": "/uploads/documents/123/fatura_abril.pdf",
-  "status": "pending",
-  "created_at": "2026-04-23T10:30:00Z",
-  "updated_at": "2026-04-23T10:30:00Z"
+  "text_id": null,
+  "status": "pending"
 }
 ```
 
-**JavaScript Example:**
+**Response (201 Created):** ✨ Novo Formato com `text_id`
+
+```json
+{
+  "success": true,
+  "message": "Documento criado com sucesso",
+  "data": {
+    "id": 123,
+    "company_id": 1,
+    "uploaded_by_user_id": 2,
+    "filename": "fatura_abril.pdf",
+    "file_type": "application/pdf",
+    "storage_path": "/uploads/documents/123/fatura_abril.pdf",
+    "text_id": null,
+    "status": "pending",
+    "created_at": "2026-04-24T10:30:00Z",
+    "updated_at": "2026-04-24T10:30:00Z"
+  },
+  "timestamp": "2026-04-24T10:30:00Z"
+}
+```
+
+**JavaScript Example:** ✨ Atualizado com novo formato
 
 ```javascript
-async function uploadDocument(file, companyId) {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('company_id', companyId);
-
+async function uploadDocument(file, companyId, userId) {
   const response = await fetch('http://localhost:8000/api/documents', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${localStorage.getItem('token')}`
+      Authorization: `Bearer ${localStorage.getItem('token')}`,
+      'Content-Type': 'application/json'
     },
-    body: formData
+    body: JSON.stringify({
+      company_id: companyId,
+      uploaded_by_user_id: userId,
+      filename: file.name,
+      file_type: file.type,
+      storage_path: `/uploads/${file.name}`,
+      status: 'pending'
+    })
   });
 
-  return await response.json();
+  if (!response.ok) throw new Error('Upload failed');
+  const result = await response.json();
+
+  // Acesso aos dados agora está em result.data
+  return result.data;
 }
 ```
 
@@ -256,6 +399,54 @@ async function uploadDocument(file, companyId) {
 ```http
 GET /api/documents?company_id=1&status=completed
 Authorization: Bearer {token}
+```
+
+### 4.3 - Atualizar Documento (Para preencher `text_id` após processamento)
+
+```http
+PUT /api/documents/{document_id}
+Content-Type: application/json
+Authorization: Bearer {token}
+
+{
+  "text_id": "txt_xyz789",
+  "status": "processing"
+}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Documento atualizado com sucesso",
+  "data": {
+    "id": 123,
+    "text_id": "txt_xyz789",
+    "status": "processing",
+    "updated_at": "2026-04-24T10:35:00Z"
+  },
+  "timestamp": "2026-04-24T10:35:00Z"
+}
+```
+
+### 4.4 - Deletar Documento ⚠️ Mudado para 200 OK
+
+```http
+DELETE /api/documents/{document_id}
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Documento apagado com sucesso",
+  "deleted_id": 123,
+  "deleted_at": "2026-04-24T10:40:00Z",
+  "resource_type": "document"
+}
 ```
 
 ---
@@ -278,22 +469,88 @@ Authorization: Bearer {token}
 }
 ```
 
-**Response (201 Created):**
+**Response (201 Created):** ✨ Novo Formato
 
 ```json
 {
-  "id": 456,
-  "document_id": 123,
-  "raw_text": "Fornecedor: Company ABC...",
-  "structured_json": {
-    "supplier_name": "Company ABC",
-    "invoice_number": "INV-001",
-    "issue_date": "2026-04-01",
-    "total": "1250.50"
+  "success": true,
+  "message": "Documento processado e extração IA criada com sucesso",
+  "data": {
+    "id": 456,
+    "document_id": 123,
+    "raw_text": "Fornecedor: Company ABC...",
+    "structured_json": {
+      "supplier_name": "Company ABC",
+      "invoice_number": "INV-001",
+      "issue_date": "2026-04-01",
+      "total": "1250.50"
+    },
+    "model_used": "qwen2.5-vl-7b-instruct",
+    "confidence": 0.95,
+    "created_at": "2026-04-24T10:35:00Z"
   },
-  "model_used": "qwen",
-  "confidence": 0.95,
-  "created_at": "2026-04-23T10:35:00Z"
+  "timestamp": "2026-04-24T10:35:00Z"
+}
+```
+
+**JavaScript Example:** ✨ Atualizado para Nova Resposta
+
+```javascript
+async function processDocumentWithAI(documentId, ocrText, docType) {
+  const response = await fetch('http://localhost:8000/api/ai-extractions/process', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('token')}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      document_id: documentId,
+      ocr_text: ocrText,
+      doc_type: docType,
+      model_type: 'qwen'
+    })
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message);
+  }
+
+  const result = await response.json();
+
+  // Agora acesso aos dados estruturados é via result.data
+  return result.data.structured_json;
+}
+
+// Uso
+try {
+  const extracted = await processDocumentWithAI(123, ocrText, 'invoice');
+  console.log('Dados extraídos:', extracted);
+  console.log('Confiança:', extracted.confidence);
+} catch (error) {
+  console.error('Erro na extração:', error.message);
+
+  // Mostrar loader ainda está ativo, então esconda-o aqui
+  hideLoader();
+}
+```
+
+### 5.2 - Deletar Extração ⚠️ Mudado para 200 OK
+
+```http
+DELETE /api/ai-extractions/{extraction_id}
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Extração IA apagada com sucesso",
+  "deleted_id": 456,
+  "deleted_at": "2026-04-24T10:40:00Z",
+  "resource_type": "ai_extraction"
 }
 ```
 
@@ -326,27 +583,32 @@ Authorization: Bearer {token}
 }
 ```
 
-**Response (201 Created):**
+**Response (201 Created):** ✨ Novo Formato
 
 ```json
 {
-  "id": 789,
-  "company_id": 1,
-  "document_id": 123,
-  "supplier_name": "Fornecedor XYZ",
-  "supplier_tax_id": "987654321",
-  "invoice_number": "FAT-2026-001",
-  "currency": "USD",
-  "subtotal": "1000.00",
-  "tax": "200.00",
-  "discount": "50.00",
-  "total": "1150.00",
-  "issue_date": "2026-04-01T00:00:00Z",
-  "due_date": "2026-05-01T00:00:00Z",
-  "status": "processed",
-  "is_verified": true,
-  "created_at": "2026-04-23T10:40:00Z",
-  "updated_at": "2026-04-23T10:40:00Z"
+  "success": true,
+  "message": "Fatura criada com sucesso",
+  "data": {
+    "id": 789,
+    "company_id": 1,
+    "document_id": 123,
+    "supplier_name": "Fornecedor XYZ",
+    "supplier_tax_id": "987654321",
+    "invoice_number": "FAT-2026-001",
+    "currency": "USD",
+    "subtotal": "1000.00",
+    "tax": "200.00",
+    "discount": "50.00",
+    "total": "1150.00",
+    "issue_date": "2026-04-01T00:00:00Z",
+    "due_date": "2026-05-01T00:00:00Z",
+    "status": "processed",
+    "is_verified": true,
+    "created_at": "2026-04-24T10:40:00Z",
+    "updated_at": "2026-04-24T10:40:00Z"
+  },
+  "timestamp": "2026-04-24T10:40:00Z"
 }
 ```
 
@@ -379,7 +641,7 @@ Authorization: Bearer {token}
     "supplier_name": "Fornecedor XYZ",
     "total": "1150.00",
     "status": "processed",
-    "created_at": "2026-04-23T10:40:00Z",
+    "created_at": "2026-04-24T10:40:00Z",
     ...
   }
 ]
@@ -405,11 +667,39 @@ Authorization: Bearer {token}
 }
 ```
 
-### 6.5 - Eliminar Fatura
+**Response (200 OK):** ✨ Novo Formato
+
+```json
+{
+  "success": true,
+  "message": "Fatura atualizada com sucesso",
+  "data": {
+    "id": 789,
+    "status": "verified",
+    "is_verified": true,
+    "updated_at": "2026-04-24T10:45:00Z"
+  },
+  "timestamp": "2026-04-24T10:45:00Z"
+}
+```
+
+### 6.5 - Eliminar Fatura ⚠️ Mudado para 200 OK
 
 ```http
 DELETE /api/invoices/{invoice_id}
 Authorization: Bearer {token}
+```
+
+**Response (200 OK):** ✨ Novo Formato
+
+```json
+{
+  "success": true,
+  "message": "Fatura apagada com sucesso",
+  "deleted_id": 789,
+  "deleted_at": "2026-04-24T10:50:00Z",
+  "resource_type": "invoice"
+}
 ```
 
 ---
@@ -479,17 +769,23 @@ Authorization: Bearer {token}
 }
 ```
 
-**Response:**
+**Response (201 Created):** ✨ Novo Formato
 
 ```json
 {
-  "id": 1,
-  "invoice_id": 789,
-  "description": "Produto A",
-  "quantity": "5.00",
-  "unit_price": "100.00",
-  "total": "500.00",
-  "category": "produtos"
+  "success": true,
+  "message": "Item de fatura criado com sucesso",
+  "data": {
+    "id": 1,
+    "invoice_id": 789,
+    "description": "Produto A",
+    "quantity": "5.00",
+    "unit_price": "100.00",
+    "total": "500.00",
+    "category": "produtos",
+    "created_at": "2026-04-24T10:40:00Z"
+  },
+  "timestamp": "2026-04-24T10:40:00Z"
 }
 ```
 
@@ -500,12 +796,33 @@ GET /api/invoice-items?invoice_id=789
 Authorization: Bearer {token}
 ```
 
+### 8.3 - Deletar Item de Fatura ⚠️ Mudado para 200 OK
+
+```http
+DELETE /api/invoice-items/{item_id}
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Item de fatura apagado com sucesso",
+  "deleted_id": 1,
+  "deleted_at": "2026-04-24T10:50:00Z",
+  "resource_type": "invoice_item"
+}
+```
+
 ---
 
 ## 🔍 Seção 9: Códigos de Erro
 
 | Código | Descrição             | Solução                                         |
 | ------ | --------------------- | ----------------------------------------------- |
+| 200    | OK                    | Operação bem-sucedida (GET, PUT, DELETE)        |
+| 201    | Created               | Recurso criado com sucesso (POST)               |
 | 400    | Bad Request           | Verifique o payload enviado                     |
 | 401    | Unauthorized          | Token expirado ou ausente, faça login novamente |
 | 403    | Forbidden             | Sem permissão para esta ação (requer admin)     |
@@ -513,80 +830,208 @@ Authorization: Bearer {token}
 | 422    | Unprocessable Entity  | Dados inválidos (validações falharam)           |
 | 500    | Internal Server Error | Erro no servidor                                |
 
-**Exemplo de Erro:**
+**Exemplo de Erro (Novo Formato):** ✨
 
 ```json
-{ "detail": "Email ou senha incorretos" }
+{
+  "success": false,
+  "message": "Email ou senha incorretos",
+  "error_code": "AUTH_FAILED",
+  "errors": {
+    "email": "Credenciais inválidas"
+  },
+  "timestamp": "2026-04-24T10:50:00Z"
+}
+```
+
+**Error Handling no Frontend (Recomendado):** ✨
+
+```javascript
+async function makeFetchRequest(url, options) {
+  try {
+    const response = await fetch(url, options);
+
+    // Para DELETE, agora retorna 200 OK ao invés de 204
+    const data = await response.json();
+
+    if (!response.ok) {
+      // Error response
+      throw new Error(data.message || 'Erro desconhecido');
+    }
+
+    // Success response
+    return data.data || data; // Dados estão em result.data para POST/PUT/DELETE
+  } catch (error) {
+    console.error('Request error:', error);
+    throw error;
+  }
+}
+
+// Uso
+try {
+  const result = await makeFetchRequest('/api/companies/1/plan', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ plan: 'pro' })
+  });
+
+  console.log('Sucesso:', result); // result.data contém os dados atualizados
+} catch (error) {
+  console.error('Falha:', error.message); // Mensagem amigável
+}
 ```
 
 ---
 
-## 🎯 Fluxo Completo: Upload → OCR → IA → Export
+## 🎯 Fluxo Completo: Upload → OCR → IA → Export ✨ Atualizado
 
 ### Passo 1: Login
 
 ```javascript
-const { access_token } = await login('user@example.com', 'password123');
-const headers = { Authorization: `Bearer ${access_token}` };
+async function login(email, password) {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+
+  if (!response.ok) throw new Error('Login failed');
+  const data = await response.json();
+
+  localStorage.setItem('token', data.access_token);
+  return data;
+}
+
+const token = (await login('user@example.com', 'password123')).access_token;
+const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 ```
 
 ### Passo 2: Upload Documento
 
 ```javascript
-const doc = await uploadDocument(pdfFile, 1); // company_id = 1
-console.log(doc.id); // document_id = 123
+async function uploadDocument(payload) {
+  const response = await fetch('/api/documents', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) throw new Error('Upload failed');
+  const result = await response.json();
+
+  // Acesso aos dados via result.data (novo formato)
+  return result.data; // Contém id, text_id, status, etc.
+}
+
+const doc = await uploadDocument({
+  company_id: 1,
+  uploaded_by_user_id: 1,
+  filename: 'fatura.pdf',
+  file_type: 'application/pdf',
+  storage_path: '/uploads/fatura.pdf',
+  status: 'pending'
+});
+
+console.log('Document ID:', doc.id); // 123
 ```
 
 ### Passo 3: Enviar para OCR (Backend processa)
 
 ```javascript
 // Backend aguarda OCR completar...
+// Quando pronto, vamos ao Passo 4
 ```
 
 ### Passo 4: Processar com IA
 
 ```javascript
-const extraction = await fetch('/api/ai-extractions/process', {
-  method: 'POST',
-  headers,
-  body: JSON.stringify({
-    document_id: 123,
-    ocr_text: ocrResult,
-    doc_type: 'invoice',
-    model_type: 'qwen'
-  })
-});
+async function processWithAI(documentId, ocrText) {
+  const response = await fetch('/api/ai-extractions/process', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      document_id: documentId,
+      ocr_text: ocrText,
+      doc_type: 'invoice',
+      model_type: 'qwen'
+    })
+  });
+
+  if (!response.ok) throw new Error('AI processing failed');
+  const result = await response.json();
+
+  // Acesso via result.data
+  return result.data;
+}
+
+const extraction = await processWithAI(123, ocrTextFromOCR);
+console.log('Structured data:', extraction.structured_json);
 ```
 
 ### Passo 5: Criar Fatura
 
 ```javascript
-const invoice = await fetch('/api/invoices', {
-  method: 'POST',
-  headers,
-  body: JSON.stringify({
-    company_id: 1,
-    document_id: 123,
-    supplier_name: '...',
-    total: 1150.0,
-    status: 'processed'
-  })
+async function createInvoice(payload) {
+  const response = await fetch('/api/invoices', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) throw new Error('Invoice creation failed');
+  const result = await response.json();
+
+  return result.data;
+}
+
+const invoice = await createInvoice({
+  company_id: 1,
+  document_id: 123,
+  supplier_name: extraction.structured_json.supplier_name,
+  total: parseFloat(extraction.structured_json.total),
+  currency: 'EUR',
+  status: 'processed'
 });
+
+console.log('Invoice created:', invoice.id); // 789
 ```
 
-### Passo 6: Exportar
+### Passo 6: Atualizar Plano (se necessário) ✨ NOVO
+
+```javascript
+async function updateCompanyPlan(companyId, plan) {
+  const response = await fetch(`/api/companies/${companyId}/plan`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      plan: plan,
+      subscription_status: 'active'
+    })
+  });
+
+  if (!response.ok) throw new Error('Plan update failed');
+  const result = await response.json();
+
+  return result.data;
+}
+
+const updated = await updateCompanyPlan(1, 'pro');
+console.log('New plan:', updated.plan); // 'pro'
+```
+
+### Passo 7: Exportar
 
 ```javascript
 // PDF
-window.location.href = `/api/invoices/${invoice.id}/export/pdf?token=${access_token}`;
+window.location.href = `/api/invoices/${invoice.id}/export/pdf?token=${token}`;
 
 // Excel
-window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${access_token}`;
+window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${token}`;
 ```
 
 ---
 
-## 🚨 Best Practices
+## 🚨 Best Practices ✨ Atualizado
 
 ### Segurança
 
@@ -600,11 +1045,13 @@ window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${access_
 - ✅ Cache faturas localmente após download
 - ✅ Implemente lazy loading em listas longas
 
-### Tratamento de Erros
+### Tratamento de Erros ✨ Atualizado
 
 - ✅ Sempre verificar `response.ok`
 - ✅ Implementar retry com backoff exponencial
 - ✅ Mostrar mensagens de erro amigáveis ao utilizador
+- ✅ Lembrar que DELETE agora retorna 200 OK (não 204)
+- ✅ Dados de sucesso estão em `response.data` (POST/PUT/DELETE)
 
 ---
 
@@ -612,4 +1059,4 @@ window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${access_
 
 **Status da API:** `GET http://localhost:8000/`  
 **Documentação Interativa:** `http://localhost:8000/docs` (Swagger UI)  
-**Versão:** 1.0.0
+**Versão:** 2.0.0 ✨ (Respostas Padronizadas)

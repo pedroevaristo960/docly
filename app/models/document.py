@@ -29,6 +29,13 @@ class Document(Base):
 
     storage_path: Mapped[str] = mapped_column(String(500), nullable=False)
 
+    text_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        index=True,
+        comment="ID único do texto extraído (OCR/AI)"
+    )
+
     status: Mapped[str] = mapped_column(
         Enum(
             "pending",

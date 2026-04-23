@@ -3,6 +3,16 @@ from app.models.company import Company
 from app.repositories.company_repository import CompanyRepository
 from app.core.errors import NotFoundError
 from app.schemas.company_schema import CompanyCreate, CompanyUpdate
+from pydantic import BaseModel
+from typing import Optional
+
+
+class UpdatePlanRequest(BaseModel):
+    """Modelo para requisição de atualização de plano."""
+    plan: str
+    subscription_status: Optional[str] = None
+    stripe_subscription_id: Optional[str] = None
+
 
 class CompanyService:
     def __init__(self):
@@ -25,6 +35,37 @@ class CompanyService:
         company = await self.get_company(db, company_id)
         for key, value in data.model_dump(exclude_unset=True).items():
             setattr(company, key, value)
+        return await self.repo.update(db, company)
+
+    async def update_plan(self, db: AsyncSession, company_id: int, data: UpdatePlanRequest) -> Company:
+        """
+        Atualiza o plano de subscrição da empresa.
+        
+        Args:
+            db: Sessão do banco de dados
+            company_id: ID da empresa
+            data: Dados do novo plano (plan, subscription_status, stripe_subscription_id)
+        
+        Returns:
+            Empresa atualizada
+        
+        Raises:
+            NotFoundError: Se a empresa não for encontrada
+        """
+        company = await self.get_company(db, company_id)
+        
+        # Validar plano
+        valid_plans = ["free", "pro", "business"]
+        if data.plan not in valid_plans:
+            raise ValueError(f"Plano inválido. Planos válidos: {', '.join(valid_plans)}")
+        
+        # Atualizar campos
+        company.plan = data.plan
+        if data.subscription_status:
+            company.subscription_status = data.subscription_status
+        if data.stripe_subscription_id:
+            company.stripe_subscription_id = data.stripe_subscription_id
+        
         return await self.repo.update(db, company)
 
     async def delete_company(self, db: AsyncSession, company_id: int):

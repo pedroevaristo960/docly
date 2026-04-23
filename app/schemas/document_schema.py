@@ -10,6 +10,7 @@ class DocumentBase(BaseModel):
     filename: str
     file_type: str
     storage_path: str
+    text_id: Optional[str] = None
     status: str = "pending"
 
 
@@ -21,11 +22,13 @@ class DocumentUpdate(BaseModel):
     filename: Optional[str] = None
     file_type: Optional[str] = None
     storage_path: Optional[str] = None
+    text_id: Optional[str] = None
     status: Optional[str] = None
 
 
 class DocumentResponse(DocumentBase):
     id: int
+    text_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

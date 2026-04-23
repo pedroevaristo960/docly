@@ -6,22 +6,29 @@ from app.core.security import get_current_user
 from app.models.user import User
 from app.services.invoice_service import InvoiceService
 from app.schemas.invoice_schema import InvoiceCreate, InvoiceUpdate, InvoiceResponse
+from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse
 from app.core.errors import NotFoundError
 from datetime import datetime
 
 router = APIRouter(tags=["Invoices"])
 service = InvoiceService()
 
-@router.post("/invoices", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/invoices", response_model=CreatedResponse, status_code=status.HTTP_201_CREATED)
 async def create_invoice(data: InvoiceCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    invoice = await service.create(db, data)
-    return InvoiceResponse.from_orm(invoice)
+    try:
+        invoice = await service.create(db, data)
+        return CreatedResponse(
+            message="Fatura criada com sucesso",
+            data=InvoiceResponse.model_validate(invoice)
+        )
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Erro ao criar fatura: {str(e)}")
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
 async def get_invoice(invoice_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         invoice = await service.get_by_id(db, invoice_id)
-        return InvoiceResponse.from_orm(invoice)
+        return InvoiceResponse.model_validate(invoice)
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
@@ -61,19 +68,27 @@ async def get_invoices(
     }
     
     invoices = await service.get_all_with_filters(db, filters, page, limit)
-    return [InvoiceResponse.from_orm(inv) for inv in invoices]
+    return [InvoiceResponse.model_validate(inv) for inv in invoices]
 
-@router.put("/invoices/{invoice_id}", response_model=InvoiceResponse)
+@router.put("/invoices/{invoice_id}", response_model=UpdatedResponse)
 async def update_invoice(invoice_id: int, data: InvoiceUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         invoice = await service.update_by_id(db, invoice_id, data)
-        return InvoiceResponse.from_orm(invoice)
+        return UpdatedResponse(
+            message="Fatura atualizada com sucesso",
+            data=InvoiceResponse.model_validate(invoice)
+        )
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.delete("/invoices/{invoice_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/invoices/{invoice_id}", response_model=DeletedResponse, status_code=status.HTTP_200_OK)
 async def delete_invoice(invoice_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         await service.delete_by_id(db, invoice_id)
+        return DeletedResponse(
+            message="Fatura apagada com sucesso",
+            deleted_id=invoice_id,
+            resource_type="invoice"
+        )
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
