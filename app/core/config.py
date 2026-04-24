@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     STORAGE_PATH: str = "./storage"
 
+    # 🤖 AI APIs
+    GEMINI_API_KEY: str | None = None
+
     # 🧠 Config do Pydantic
     model_config = SettingsConfigDict(
         env_file=".env",
