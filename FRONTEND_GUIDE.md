@@ -1031,6 +1031,287 @@ window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${token}`
 
 ---
 
+## � Seção 10: Análise com Gemini (Advanced Document Analysis) ✨ NOVO
+
+Estes endpoints fornecem análise profissional de documentos usando Gemini 1.5 Pro com detecção de fraude e extração estruturada profissional.
+
+### 10.1 - Analisar Texto
+
+Processa texto puro (OCR ou transcrição) e retorna análise estruturada completa da fatura.
+
+```http
+POST /api/v1/analysis/analyze/text
+Content-Type: application/json
+
+{
+  "texto": "Fornecedor: Google Ireland Limited\nData: 01/04/2026\nTotal: 1250.50 EUR\n...",
+  "document_type": "invoice"
+}
+```
+
+**Response (200 OK):** ✨ Resposta Profissional v2.0
+
+```json
+{
+  "status": "success",
+  "timestamp": "2026-04-24T10:40:00Z",
+  "analysis": {
+    "supplier": {
+      "name": "Google Ireland Limited",
+      "tax_id": "IE9700053D",
+      "email": "contact@google.ie",
+      "phone": "+353 1 436 1000",
+      "address": "70 Sir John Rogerson's Quay, Dublin 2, Ireland",
+      "confidence": 0.98
+    },
+    "dates": {
+      "issue_date": "2026-04-01T00:00:00Z",
+      "due_date": "2026-05-01T00:00:00Z",
+      "payment_terms": "30 days",
+      "confidence": 0.95
+    },
+    "financial_summary": {
+      "currency": "EUR",
+      "subtotal": "1000.00",
+      "tax_amount": "200.00",
+      "discount_amount": "50.00",
+      "total": "1150.00",
+      "tax_rate": 0.2,
+      "confidence": 0.96
+    },
+    "items": [
+      {
+        "description": "Google Cloud Computing Services",
+        "quantity": "1.00",
+        "unit_price": "500.00",
+        "total": "500.00",
+        "category": "serviços",
+        "tax_rate": 0.2,
+        "confidence": 0.94
+      }
+    ],
+    "quality_assessment": {
+      "overall_score": 92,
+      "completeness": 0.95,
+      "consistency": 0.9,
+      "format_compliance": 0.95,
+      "issues": ["Minor: Missing purchase order number"]
+    },
+    "compliance": {
+      "has_required_fields": true,
+      "potential_fraud_flags": [],
+      "missing_information": [],
+      "suspicious_patterns": [],
+      "recommendations": ["✅ All required fields present", "✅ No suspicious patterns detected"]
+    },
+    "document_summary": "Professional invoice from Google Ireland Limited dated 01/04/2026 for cloud computing services totaling EUR 1150.00",
+    "raw_text": "Texto OCR completo aqui..."
+  },
+  "model": "gemini-1.5-pro",
+  "file_type": "text",
+  "processing_time_seconds": 2.34
+}
+```
+
+**JavaScript Example:**
+
+```javascript
+async function analyzeText(ocrText) {
+  const response = await fetch('http://localhost:8000/api/v1/analysis/analyze/text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      texto: ocrText,
+      document_type: 'invoice'
+    })
+  });
+
+  if (!response.ok) throw new Error('Analysis failed');
+  return await response.json();
+}
+
+const result = await analyzeText(ocrText);
+console.log('Supplier:', result.analysis.supplier);
+console.log('Total:', result.analysis.financial_summary.total);
+```
+
+### 10.2 - Analisar Arquivo (Multipart)
+
+Upload de arquivo (PDF, imagem, Excel) para análise direta.
+
+```http
+POST /api/v1/analysis/analyze/file
+Content-Type: multipart/form-data
+Authorization: Bearer {token}
+
+file: <arquivo PDF/imagem/Excel>
+document_type: "invoice"
+```
+
+**Response (200 OK):** Igual a 10.1 (estrutura completa profissional v2.0)
+
+**JavaScript Example:**
+
+```javascript
+async function analyzeFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('document_type', 'invoice');
+
+  const response = await fetch('http://localhost:8000/api/v1/analysis/analyze/file', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    body: formData
+  });
+
+  if (!response.ok) throw new Error('File analysis failed');
+  return await response.json();
+}
+
+// Uso com input file
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const result = await analyzeFile(e.target.files[0]);
+  console.log('Análise completa:', result.analysis);
+});
+```
+
+### 10.3 - Analisar Base64
+
+Para análises client-side (sem upload), envie arquivo codificado em Base64.
+
+```http
+POST /api/v1/analysis/analyze/base64
+Content-Type: application/json
+
+{
+  "file_data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "mime_type": "image/png",
+  "document_type": "invoice"
+}
+```
+
+**Response (200 OK):** Igual a 10.1
+
+**JavaScript Example:**
+
+```javascript
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function analyzeBase64(file) {
+  const base64 = await fileToBase64(file);
+  const response = await fetch('http://localhost:8000/api/v1/analysis/analyze/base64', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      file_data: base64,
+      mime_type: file.type,
+      document_type: 'invoice'
+    })
+  });
+
+  if (!response.ok) throw new Error('Base64 analysis failed');
+  return await response.json();
+}
+```
+
+### 10.4 - Verificar Health do Serviço de Análise
+
+```http
+GET /api/v1/analysis/health
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "service": "gemini-document-analyzer",
+  "version": "2.0.0",
+  "status": "operational",
+  "model": "gemini-1.5-pro",
+  "timestamp": "2026-04-24T10:40:00Z"
+}
+```
+
+**JavaScript Example:**
+
+```javascript
+async function checkAnalysisHealth() {
+  const response = await fetch('http://localhost:8000/api/v1/analysis/health');
+  const health = await response.json();
+  console.log(`Service: ${health.service} - Status: ${health.status}`);
+  return health;
+}
+```
+
+### 10.5 - Entender a Resposta de Análise (Response Schema v2.0)
+
+**campos principais:**
+
+| Campo                         | Tipo     | Descrição                                          |
+| ----------------------------- | -------- | -------------------------------------------------- |
+| `status`                      | string   | "success" ou "error"                               |
+| `timestamp`                   | ISO 8601 | Momento do processamento (UTC)                     |
+| `analysis`                    | object   | Dados estruturados extraídos                       |
+| `analysis.supplier`           | object   | Informações do fornecedor (nome, NIF, email, etc)  |
+| `analysis.dates`              | object   | Datas (emissão, vencimento, termos pagamento)      |
+| `analysis.financial_summary`  | object   | Totais (moeda, subtotal, imposto, desconto, total) |
+| `analysis.items`              | array    | Itens da fatura (descrição, qtd, preço, categoria) |
+| `analysis.quality_assessment` | object   | Score qualidade (0-100) e completude               |
+| `analysis.compliance`         | object   | Campos obrigatórios, sinais fraude, recomendações  |
+| `model`                       | string   | "gemini-1.5-pro" (modelo usado)                    |
+| `processing_time_seconds`     | float    | Tempo total processamento (segundos)               |
+
+**Integração com criação de fatura:**
+
+```javascript
+async function processDocumentComplete(file) {
+  // 1. Analisar com Gemini
+  const analysis = await analyzeFile(file);
+
+  // 2. Verificar qualidade
+  if (analysis.analysis.quality_assessment.overall_score < 70) {
+    alert('⚠️ Qualidade baixa, revise manualmente');
+    return;
+  }
+
+  // 3. Verificar compliance/fraude
+  if (analysis.analysis.compliance.potential_fraud_flags.length > 0) {
+    alert(
+      '🚨 Possível fraude detectada: ' +
+        analysis.analysis.compliance.potential_fraud_flags.join(', ')
+    );
+    return;
+  }
+
+  // 4. Criar fatura com dados extraídos
+  const invoiceData = {
+    company_id: 1,
+    supplier_name: analysis.analysis.supplier.name,
+    supplier_tax_id: analysis.analysis.supplier.tax_id,
+    currency: analysis.analysis.financial_summary.currency,
+    subtotal: parseFloat(analysis.analysis.financial_summary.subtotal),
+    tax: parseFloat(analysis.analysis.financial_summary.tax_amount),
+    discount: parseFloat(analysis.analysis.financial_summary.discount_amount),
+    total: parseFloat(analysis.analysis.financial_summary.total),
+    issue_date: analysis.analysis.dates.issue_date,
+    due_date: analysis.analysis.dates.due_date,
+    status: 'processed',
+    is_verified: analysis.analysis.quality_assessment.overall_score > 90
+  };
+
+  return await createInvoice(invoiceData);
+}
+```
+
+---
+
 ## 🚨 Best Practices ✨ Atualizado
 
 ### Segurança
@@ -1044,6 +1325,13 @@ window.location.href = `/api/invoices/${invoice.id}/export/excel?token=${token}`
 - ✅ Use paginação (limit=50 é sensato)
 - ✅ Cache faturas localmente após download
 - ✅ Implemente lazy loading em listas longas
+
+### Análise com Gemini
+
+- ✅ Verifique `quality_assessment.overall_score` antes de criar fatura automaticamente
+- ✅ Sempre mostre `compliance.recommendations` ao utilizador
+- ✅ Se `potential_fraud_flags` não está vazio, marque fatura para revisão manual
+- ✅ Use `processing_time_seconds` para informar ao utilizador tempo estimado
 
 ### Tratamento de Erros ✨ Atualizado
 

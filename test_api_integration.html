@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧪 Teste API Docly - Upload & Análise</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 800px;
+      width: 100%;
+      padding: 40px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    input[type='text'],
+    input[type='email'],
+    input[type='number'],
+    input[type='file'],
+    select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input[type='text']:focus,
+    input[type='email']:focus,
+    input[type='number']:focus,
+    input[type='file']:focus,
+    select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e0e0e0;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .output {
+      margin-top: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 6px;
+      border-left: 4px solid #667eea;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .log-item {
+      margin-bottom: 12px;
+      padding: 10px;
+      background: white;
+      border-radius: 4px;
+      border-left: 3px solid #667eea;
+    }
+
+    .log-item.success {
+      border-left-color: #4caf50;
+      color: #2e7d32;
+    }
+
+    .log-item.error {
+      border-left-color: #f44336;
+      color: #c62828;
+    }
+
+    .log-item.info {
+      border-left-color: #2196f3;
+      color: #1565c0;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+
+    .status-badge.loading {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-badge.success {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-badge.error {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .step {
+      text-align: center;
+      padding: 12px;
+      background: #f8f9fa;
+      border-radius: 6px;
+      font-size: 12px;
+      border: 2px solid #e0e0e0;
+    }
+
+    .step.active {
+      background: #e3f2fd;
+      border-color: #667eea;
+      color: #667eea;
+      font-weight: 600;
+    }
+
+    .step.done {
+      background: #e8f5e9;
+      border-color: #4caf50;
+      color: #2e7d32;
+      font-weight: 600;
+    }
+
+    .step-number {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧪 Teste API Docly</h1>
+    <p class="subtitle">Upload de Documento → Análise Gemini → Criar Fatura</p>
+
+    <!-- Fluxo de passos -->
+    <div class="steps">
+      <div class="step" id="step1">
+        <div class="step-number">1️⃣</div>
+        <div>Login</div>
+      </div>
+      <div class="step" id="step2">
+        <div class="step-number">2️⃣</div>
+        <div>Upload (JSON)</div>
+      </div>
+      <div class="step" id="step3">
+        <div class="step-number">3️⃣</div>
+        <div>Análise (FormData)</div>
+      </div>
+      <div class="step" id="step4">
+        <div class="step-number">4️⃣</div>
+        <div>Fatura</div>
+      </div>
+    </div>
+
+    <!-- Formulário -->
+    <form id="testForm">
+      <!-- Credenciais EXEMPLO -->
+      <div class="form-group">
+        <label>📧 Email</label>
+        <input type="email" id="email" value="user@example.com" placeholder="user@example.com" />
+      </div>
+
+      <div class="form-group">
+        <label>🔐 Senha</label>
+        <input type="text" id="password" value="password123" placeholder="password123" />
+      </div>
+
+      <!-- Dados da Empresa -->
+      <div class="form-group">
+        <label>🏢 Company ID</label>
+        <input type="number" id="companyId" value="1" placeholder="1" />
+      </div>
+
+      <div class="form-group">
+        <label>👤 User ID</label>
+        <input type="number" id="userId" value="2" placeholder="2" />
+      </div>
+
+      <!-- Arquivo -->
+      <div class="form-group">
+        <label>📄 Selecione um Arquivo (PDF/Imagem)</label>
+        <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.xlsx" />
+        <small style="color: #666; margin-top: 4px; display: block;">Suportados: PDF, JPG, PNG, XLSX</small>
+      </div>
+
+      <!-- API Base URL -->
+      <div class="form-group">
+        <label>🌐 API Base URL</label>
+        <input type="text" id="apiBase" value="https://docly-xy7f.onrender.com" placeholder="https://docly-xy7f.onrender.com" />
+      </div>
+
+      <!-- Botões -->
+      <div class="button-group">
+        <button type="button" class="btn-primary" onclick="runFullTest()">
+          <span id="btnText">🚀 Executar Teste Completo</span>
+          <span id="btnSpinner" style="display: none;"><span class="spinner"></span>Processando...</span>
+        </button>
+        <button type="button" class="btn-secondary" onclick="testGeminiText()">🔬 Testar Gemini (Texto)</button>
+      </div>
+
+      <div class="button-group" style="margin-top: 12px;">
+        <button type="button" class="btn-secondary" onclick="testHealthCheck()">❤️ Health Check</button>
+        <button type="button" class="btn-secondary" onclick="clearLogs()">🗑️ Limpar Logs</button>
+      </div>
+    </form>
+
+    <!-- Output -->
+    <div class="output" id="output"></div>
+  </div>
+
+  <script>
+    let token = null;
+    let currentStep = 1;
+
+    // ============================================
+    // Log Helper
+    // ============================================
+    function log(message, type = 'info') {
+      const output = document.getElementById('output');
+      const item = document.createElement('div');
+      item.className = `log-item ${type}`;
+      item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      output.appendChild(item);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById('output').innerHTML = '';
+    }
+
+    function updateStep(stepNum) {
+      document.querySelectorAll('.step').forEach((step, i) => {
+        step.classList.remove('active', 'done');
+        if (i + 1 < stepNum) {
+          step.classList.add('done');
+        } else if (i + 1 === stepNum) {
+          step.classList.add('active');
+        }
+      });
+    }
+
+    // ============================================
+    // 1️⃣ LOGIN
+    // ============================================
+    async function doLogin() {
+      try {
+        updateStep(1);
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const apiBase = document.getElementById('apiBase').value;
+
+        log(`📧 Login com ${email}...`);
+        log(`   URL: ${apiBase}/api/auth/login`);
+
+        const response = await fetch(`${apiBase}/api/auth/login`, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const responseText = await response.text();
+        let data;
+        try {
+          data = JSON.parse(responseText);
+        } catch (e) {
+          log(`❌ Resposta inválida:`, 'error');
+          log(`   ${responseText.substring(0, 200)}...`, 'error');
+          return false;
+        }
+
+        if (!response.ok) {
+          const errorMsg = data.message || data.error || data.detail || `HTTP ${response.status}`;
+          log(`❌ Erro HTTP ${response.status}: ${errorMsg}`, 'error');
+          return false;
+        }
+
+        token = data.access_token;
+        log(`✅ Login bem-sucedido! Token: ${token.substring(0, 20)}...`, 'success');
+        return true;
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        return false;
+      }
+    }
+
+    // ============================================
+    // 2️⃣ UPLOAD DE DOCUMENTO (JSON - sem FormData)
+    // ============================================
+    async function doUploadDocument(file) {
+      try {
+        updateStep(2);
+        const companyId = parseInt(document.getElementById('companyId').value);
+        const userId = parseInt(document.getElementById('userId').value);
+        const apiBase = document.getElementById('apiBase').value;
+
+        log(`📤 Upload de documento: ${file.name} (JSON - NÃO FormData)...`);
+        log(`   URL: ${apiBase}/api/documents`);
+
+        const response = await fetch(`${apiBase}/api/documents`, {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'  // ← JSON, não FormData!
+          },
+          body: JSON.stringify({
+            company_id: companyId,
+            uploaded_by_user_id: userId,
+            filename: file.name,
+            file_type: file.type,
+            storage_path: `/uploads/documents/123/${file.name}`,
+            text_id: null,
+            status: 'pending'
+          })
+        });
+
+        const responseText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseText);
+        } catch (e) {
+          log(`❌ Resposta inválida:`, 'error');
+          log(`   ${responseText.substring(0, 200)}...`, 'error');
+          return null;
+        }
+
+        if (!response.ok) {
+          const errorMsg = result.message || result.error || result.detail || `HTTP ${response.status}`;
+          log(`❌ Erro HTTP ${response.status}: ${errorMsg}`, 'error');
+          if (result.errors) {
+            log(`   Detalhes: ${JSON.stringify(result.errors)}`, 'error');
+          }
+          return null;
+        }
+
+        const docId = result.data.id;
+        log(`✅ Documento upload bem-sucedido! ID: ${docId}`, 'success');
+        return docId;
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        return null;
+      }
+    }
+
+    // ============================================
+    // 3️⃣ ANÁLISE COM GEMINI (FormData com arquivo)
+    // ============================================
+    async function doAnalyzeDocument(file) {
+      try {
+        updateStep(3);
+        const apiBase = document.getElementById('apiBase').value;
+
+        log(`🔬 Análise com Gemini: ${file.name}`);
+        log(`   📊 Tamanho: ${(file.size / 1024).toFixed(2)} KB`);
+        log(`   📋 Tipo: ${file.type}`);
+
+        const formData = new FormData();
+        formData.append('file', file);  // ← Aqui SIM usa FormData!
+        formData.append('document_type', 'invoice');
+
+        log(`   📨 Enviando arquivo...`);
+        const response = await fetch(`${apiBase}/api/v1/analysis/analyze/file`, {
+          method: 'POST',
+          mode: 'cors',
+          body: formData
+        });
+
+        const responseText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseText);
+        } catch (e) {
+          log(`❌ Resposta não é JSON válido:`, 'error');
+          log(`   ${responseText.substring(0, 200)}...`, 'error');
+          return null;
+        }
+
+        if (!response.ok) {
+          const errorMsg = result.message || result.error || result.detail || `HTTP ${response.status}`;
+          log(`❌ Erro HTTP ${response.status}: ${errorMsg}`, 'error');
+          if (result.errors) {
+            log(`   Detalhes: ${JSON.stringify(result.errors)}`, 'error');
+          }
+          return null;
+        }
+
+        log(`✅ Análise concluída!`, 'success');
+        log(`   Fornecedor: ${result.analysis.supplier.name}`, 'success');
+        log(`   Total: ${result.analysis.financial_summary.total} ${result.analysis.financial_summary.currency}`, 'success');
+        log(`   Qualidade: ${result.analysis.quality_assessment.overall_score}%`, 'success');
+        return result.analysis;
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        if (error.message.includes('NetworkError') || error.message.includes('CORS')) {
+          log('ℹ️ Possível erro de CORS - servidor bloqueando navegador', 'info');
+        }
+        return null;
+      }
+    }
+
+    // ============================================
+    // 4️⃣ CRIAR FATURA
+    // ============================================
+    async function doCreateInvoice(documentId, analysis) {
+      try {
+        updateStep(4);
+        const companyId = parseInt(document.getElementById('companyId').value);
+        const apiBase = document.getElementById('apiBase').value;
+
+        log(`💾 Criando fatura...`);
+        log(`   URL: ${apiBase}/api/invoices`);
+
+        const response = await fetch(`${apiBase}/api/invoices`, {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            company_id: companyId,
+            document_id: documentId,
+            supplier_name: analysis.supplier.name,
+            supplier_tax_id: analysis.supplier.tax_id || 'N/A',
+            invoice_number: 'FAT-TEST-001',
+            currency: analysis.financial_summary.currency,
+            subtotal: parseFloat(analysis.financial_summary.subtotal),
+            tax: parseFloat(analysis.financial_summary.tax_amount),
+            discount: parseFloat(analysis.financial_summary.discount_amount),
+            total: parseFloat(analysis.financial_summary.total),
+            issue_date: analysis.dates.issue_date,
+            due_date: analysis.dates.due_date,
+            status: 'processed',
+            is_verified: analysis.quality_assessment.overall_score > 90
+          })
+        });
+
+        const responseText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseText);
+        } catch (e) {
+          log(`❌ Resposta inválida:`, 'error');
+          log(`   ${responseText.substring(0, 200)}...`, 'error');
+          return null;
+        }
+
+        if (!response.ok) {
+          const errorMsg = result.message || result.error || result.detail || `HTTP ${response.status}`;
+          log(`❌ Erro HTTP ${response.status}: ${errorMsg}`, 'error');
+          if (result.errors) {
+            log(`   Detalhes: ${JSON.stringify(result.errors)}`, 'error');
+          }
+          return null;
+        }
+
+        const invoiceId = result.data.id;
+        log(`✅ Fatura criada com sucesso! ID: ${invoiceId}`, 'success');
+        return invoiceId;
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        return null;
+      }
+    }
+
+    // ============================================
+    // TESTES AUXILIARES
+    // ============================================
+    async function testHealthCheck() {
+      const apiBase = document.getElementById('apiBase').value;
+      clearLogs();
+      log('❤️ Verificando health do serviço de análise...');
+      log(`   URL: ${apiBase}/api/v1/analysis/health`);
+
+      try {
+        const response = await fetch(`${apiBase}/api/v1/analysis/health`, {
+          method: 'GET',
+          mode: 'cors',
+          headers: {
+            'Accept': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        log(`✅ Serviço operacional!`, 'success');
+        log(`   Service: ${data.service}`, 'success');
+        log(`   Version: ${data.version}`, 'success');
+        log(`   Status: ${data.status}`, 'success');
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        log('ℹ️ Pode ser CORS - o servidor pode estar bloqueando requisições do navegador', 'info');
+        log('ℹ️ Tente fazer login primeiro, pode melhorar a conexão', 'info');
+      }
+    }
+
+    async function testGeminiText() {
+      clearLogs();
+      log('🔬 Testando análise Gemini com TEXTO puro (sem arquivo)...');
+
+      const sampleText = `
+Fornecedor: Google Ireland Limited
+Tax ID: IE9700053D
+Data de Emissão: 01/04/2026
+Data de Vencimento: 01/05/2026
+
+ITENS:
+1. Google Cloud Storage - 500.00 EUR
+2. Google Analytics - 300.00 EUR
+3. Google Workspace - 200.00 EUR
+
+Subtotal: 1000.00 EUR
+IVA (20%): 200.00 EUR
+Desconto: 50.00 EUR
+TOTAL: 1150.00 EUR
+      `;
+
+      const apiBase = document.getElementById('apiBase').value;
+      log(`📨 Enviando texto para análise...`);
+      log(`   URL: ${apiBase}/api/v1/analysis/analyze/text`);
+
+      try {
+        const response = await fetch(`${apiBase}/api/v1/analysis/analyze/text`, {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            texto: sampleText,
+            document_type: 'invoice'
+          })
+        });
+
+        const responseText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseText);
+        } catch (e) {
+          log(`❌ Resposta não é JSON válido:`, 'error');
+          log(`   ${responseText.substring(0, 200)}...`, 'error');
+          return;
+        }
+
+        if (!response.ok) {
+          const errorMsg = result.message || result.error || result.detail || `HTTP ${response.status}`;
+          log(`❌ Erro HTTP ${response.status}: ${errorMsg}`, 'error');
+          if (result.errors) {
+            log(`   Detalhes: ${JSON.stringify(result.errors)}`, 'error');
+          }
+          return;
+        }
+
+        log(`✅ Análise de TEXTO funcionou!`, 'success');
+        log(`   Fornecedor: ${result.analysis.supplier.name}`, 'success');
+        log(`   Total: ${result.analysis.financial_summary.total} ${result.analysis.financial_summary.currency}`, 'success');
+        log(`   Qualidade: ${result.analysis.quality_assessment.overall_score}%`, 'success');
+        log('', 'info');
+        log('✅ Se chegou aqui: API Gemini está OK!', 'success');
+        log('ℹ️ Se arquivo falhar, o problema é no UPLOAD/CORS', 'info');
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        log('ℹ️ Se receber erro de rede, pode ser CORS', 'info');
+        log('ℹ️ Tente fazer login primeiro (passo 1 do teste completo)', 'info');
+      }
+    }
+
+    // ============================================
+    async function runFullTest() {
+      const file = document.getElementById('fileInput').files[0];
+      if (!file) {
+        log('⚠️ Escolha um arquivo primeiro!', 'error');
+        return;
+      }
+
+      const btn = document.querySelector('.btn-primary');
+      btn.disabled = true;
+      document.getElementById('btnText').style.display = 'none';
+      document.getElementById('btnSpinner').style.display = 'inline';
+
+      clearLogs();
+      log('🚀 Iniciando teste completo...');
+      log('');
+
+      try {
+        // Passo 1: Login
+        if (!(await doLogin())) throw new Error('Login falhou');
+        log('');
+
+        // Passo 2: Upload (JSON)
+        const docId = await doUploadDocument(file);
+        if (!docId) throw new Error('Upload falhou');
+        log('');
+
+        // Passo 3: Análise (FormData)
+        const analysis = await doAnalyzeDocument(file);
+        if (!analysis) throw new Error('Análise falhou');
+        log('');
+
+        // Passo 4: Criar Fatura
+        const invoiceId = await doCreateInvoice(docId, analysis);
+        if (!invoiceId) throw new Error('Criação de fatura falhou');
+        log('');
+
+        log('🎉 TESTE COMPLETO COM SUCESSO!', 'success');
+      } catch (error) {
+        log(`🔴 Teste falhou: ${error.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        document.getElementById('btnText').style.display = 'inline';
+        document.getElementById('btnSpinner').style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>
