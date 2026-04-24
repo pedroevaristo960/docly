@@ -32,7 +32,7 @@ google-generativeai==0.7.2  ❌ Incompatível com Python 3.14
 ### Depois (Production)
 
 ```
-google-generativeai>=0.10.0  ✅ Compatível com Python 3.14
+google-generativeai==0.8.6   ✅ Compatível com Python 3.14 (versão máx disponível)
 protobuf>=5.0,<6.0           ✅ Compatível com Python 3.14
 ```
 
