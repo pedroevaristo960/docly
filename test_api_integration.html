@@ -309,6 +309,11 @@
 
       <div class="button-group" style="margin-top: 12px;">
         <button type="button" class="btn-secondary" onclick="testHealthCheck()">❤️ Health Check</button>
+        <button type="button" class="btn-secondary" onclick="testAnalyzeFileDebug()">📁 Debug Arquivo</button>
+      </div>
+
+      <div class="button-group" style="margin-top: 12px;">
+        <button type="button" class="btn-secondary" onclick="testGeminiText()">🔬 Teste Texto Puro</button>
         <button type="button" class="btn-secondary" onclick="clearLogs()">🗑️ Limpar Logs</button>
       </div>
     </form>
@@ -576,7 +581,79 @@
     // ============================================
     // TESTES AUXILIARES
     // ============================================
-    async function testHealthCheck() {
+    async function testAnalyzeFileDebug() {
+      const file = document.getElementById('fileInput').files[0];
+      if (!file) {
+        log('⚠️ Escolha um arquivo primeiro!', 'error');
+        return;
+      }
+
+      clearLogs();
+      log(`🔬 DEBUG: Analisando arquivo ${file.name}...`);
+      log(`   Tamanho: ${(file.size / 1024).toFixed(2)} KB`);
+      log(`   Tipo MIME: ${file.type}`);
+      log(`   Última modificação: ${new Date(file.lastModified).toLocaleString()}`);
+      log('');
+      log('📨 Enviando para API...');
+
+      const apiBase = document.getElementById('apiBase').value;
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('document_type', 'invoice');
+
+        const response = await fetch(`${apiBase}/api/v1/analysis/analyze/file`, {
+          method: 'POST',
+          mode: 'cors',
+          body: formData
+        });
+
+        log(`HTTP Status: ${response.status} ${response.statusText}`);
+        log('');
+        log('📋 Headers da Resposta:');
+        for (let [key, value] of response.headers) {
+          log(`   ${key}: ${value}`);
+        }
+        log('');
+
+        const responseText = await response.text();
+        log(`📄 Tamanho da resposta: ${responseText.length} bytes`);
+        log('');
+
+        try {
+          const result = JSON.parse(responseText);
+          
+          if (response.ok) {
+            log(`✅ Sucesso!`, 'success');
+            log(`   Análise OK`, 'success');
+          } else {
+            log(`❌ Erro na resposta:`, 'error');
+            log(`   Message: ${result.message || result.error || 'N/A'}`, 'error');
+            if (result.detail) {
+              log(`   Detail: ${result.detail}`, 'error');
+            }
+            if (result.errors) {
+              log(`   Errors: ${JSON.stringify(result.errors)}`, 'error');
+            }
+          }
+          
+          log('');
+          log('📦 JSON Completo:');
+          log(JSON.stringify(result, null, 2), 'info');
+        } catch (e) {
+          log(`❌ Resposta não é JSON válido:`, 'error');
+          log('', 'error');
+          log('📝 Conteúdo da resposta:');
+          log(responseText, 'error');
+        }
+      } catch (error) {
+        log(`❌ Erro de rede: ${error.message}`, 'error');
+        log(error.stack, 'error');
+      }
+    }
+
+    // ============================================
       const apiBase = document.getElementById('apiBase').value;
       clearLogs();
       log('❤️ Verificando health do serviço de análise...');
