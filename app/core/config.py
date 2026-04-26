@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     # 🤖 AI APIs
     GEMINI_API_KEY: str | None = None
+    OPENAI_API_KEY: str | None = None
+    HF_TOKEN: str | None = None  # HuggingFace (alternative)
 
     # 🧠 Config do Pydantic
     model_config = SettingsConfigDict(

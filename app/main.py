@@ -12,6 +12,7 @@ from app.routes.auth_routes import router as auth_router
 from app.routes.export_routes import router as export_router
 from app.routes.dashboard_routes import router as dashboard_router
 from app.routes.document_analysis_routes import router as document_analysis_router
+from app.routes.model_selection_routes import router as model_selection_router
 
 app = FastAPI(
     title="Docly API",
@@ -31,6 +32,7 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(export_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(document_analysis_router)
+app.include_router(model_selection_router)
 
 
 # 🧪 Health check

@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 
-from app.services.ai.gemini_document_analyzer import GeminiDocumentAnalyzer
+from app.services.ai.openai_document_analyzer import OpenAIDocumentAnalyzer
 from app.schemas.document_analysis_schema import (
     DocumentAnalysisRequest,
     DocumentAnalysisResponse,
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/analysis",
-    tags=["Document Analysis"],
+    tags=["Document Analysis (OpenAI)"],
 )
 
 
@@ -44,7 +44,7 @@ async def analyze_text(request: DocumentAnalysisRequest):
                 status_code=400, detail="Campo 'texto' é obrigatório"
             )
 
-        analyzer = GeminiDocumentAnalyzer()
+        analyzer = OpenAIDocumentAnalyzer()
         result = await analyzer.analyze_text(
             request.texto, 
             document_type=request.document_type or "invoice"
@@ -53,12 +53,12 @@ async def analyze_text(request: DocumentAnalysisRequest):
         return DocumentAnalysisResponse(**result)
 
     except ValueError as e:
-        logger.error(f"Erro na análise de texto: {e}")
+        logger.error(f"Erro na análise de texto (OpenAI): {e}")
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
-        logger.error(f"Erro inesperado: {e}")
+        logger.error(f"Erro inesperado (OpenAI): {e}")
         raise HTTPException(
-            status_code=500, detail="Erro ao processar a análise do documento"
+            status_code=500, detail="Erro ao processar a análise do documento com OpenAI"
         )
 
 
@@ -106,7 +106,7 @@ async def analyze_file(
         if not file_bytes:
             raise HTTPException(status_code=400, detail="Arquivo vazio")
 
-        analyzer = GeminiDocumentAnalyzer()
+        analyzer = OpenAIDocumentAnalyzer()
         result = await analyzer.analyze_file(
             file_bytes, 
             mime_type=content_type,
@@ -118,12 +118,12 @@ async def analyze_file(
     except HTTPException as e:
         raise e
     except ValueError as e:
-        logger.error(f"Erro na análise de arquivo: {e}")
+        logger.error(f"Erro na análise de arquivo (OpenAI): {e}")
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
-        logger.error(f"Erro inesperado ao processar arquivo: {e}")
+        logger.error(f"Erro inesperado ao processar arquivo (OpenAI): {e}")
         raise HTTPException(
-            status_code=500, detail="Erro ao processar a análise do documento"
+            status_code=500, detail="Erro ao processar a análise do documento com OpenAI"
         )
 
 
@@ -168,7 +168,7 @@ async def analyze_base64(
         if not file_bytes:
             raise HTTPException(status_code=400, detail="Arquivo vazio")
 
-        analyzer = GeminiDocumentAnalyzer()
+        analyzer = OpenAIDocumentAnalyzer()
         result = await analyzer.analyze_file(
             file_bytes, 
             mime_type=mime_type,
@@ -180,27 +180,28 @@ async def analyze_base64(
     except HTTPException as e:
         raise e
     except ValueError as e:
-        logger.error(f"Erro na análise Base64: {e}")
+        logger.error(f"Erro na análise Base64 (OpenAI): {e}")
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
-        logger.error(f"Erro inesperado ao processar Base64: {e}")
+        logger.error(f"Erro inesperado ao processar Base64 (OpenAI): {e}")
         raise HTTPException(
-            status_code=500, detail="Erro ao processar a análise do documento"
+            status_code=500, detail="Erro ao processar a análise do documento com OpenAI"
         )
 
 
 @router.get("/health", tags=["Health"])
 async def health():
     """
-    Verifica se o serviço de análise Gemini está disponível.
+    Verifica se o serviço de análise OpenAI está disponível.
     """
     try:
-        analyzer = GeminiDocumentAnalyzer()
+        analyzer = OpenAIDocumentAnalyzer()
         return {
             "status": "ok",
-            "service": "gemini-document-analyzer",
-            "version": "1.0.0",
+            "service": "openai-document-analyzer",
+            "model": "gpt-4-turbo",
+            "version": "2.0.0",
         }
     except Exception as e:
-        logger.error(f"Serviço indisponível: {e}")
-        raise HTTPException(status_code=503, detail="Serviço de análise indisponível")
+        logger.error(f"Serviço OpenAI indisponível: {e}")
+        raise HTTPException(status_code=503, detail="Serviço de análise OpenAI indisponível")

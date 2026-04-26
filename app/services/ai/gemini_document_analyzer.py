@@ -16,92 +16,77 @@ class GeminiDocumentAnalyzer:
     Extrai dados estruturados compatíveis com modelos de banco de dados.
     """
 
-    INVOICE_ANALYSIS_PROMPT = """Você é um especialista em processamento e análise de faturas.
+    INVOICE_ANALYSIS_PROMPT = """You are a deterministic financial document analyzer specialized in invoices, receipts, and billing statements.
 
-Analise a fatura fornecida e extraia TODOS os dados de forma estruturada e precisa.
+🎯 OBJECTIVE: Extract structured, verifiable data. Return ONLY valid JSON.
 
-⚠️ REGRAS CRÍTICAS:
-- Extraia valores NUMÉRICOS precisos (não aproximações)
-- Identifique a moeda corretamente
-- Confirme que subtotal + imposto - desconto = total
-- Se não conseguir extrair um valor, use null
-- De confiança honesta para cada campo (0.0 = pessima segurança, 1.0 = maxima seguranca)
-- Detecte possíveis problemas, inconsistências ou bandeiras de fraude
-- Valide se todos os campos obrigatórios estão presentes
+⚠️ MANDATORY RULES (STRICT COMPLIANCE):
 
-RETORNE APENAS O JSON VÁLIDO, SEM MARKDOWN, COM ESSA ESTRUTURA EXATA:
+1. DO NOT HALLUCINATE
+   - Unknown field? Return null
+   - Never infer without evidence
+
+2. NUMERICAL ACCURACY
+   - Validate: subtotal + tax_amount - discount = total
+   - If mismatch → Keep values + flag in recommendations
+
+3. CONFIDENCE SCORING (0.0 to 1.0)
+   - Assign per critical field: supplier.name, supplier.tax_id, total
+   - Lower score if OCR noise/ambiguity detected
+
+4. DATE FORMAT: ISO 8601 (YYYY-MM-DD) or null
+
+5. CURRENCY DETECTION
+   - Explicit detection only (USD, EUR, BRL, AOA, etc.)
+   - No assumptions
+
+6. OUTPUT FORMAT: STRICTLY JSON, NO MARKDOWN, NO TEXT OUTSIDE JSON
+
+🧾 EXACT SCHEMA (REQUIRED):
 
 {
-  "document_type": "invoice",
-  "extracted_invoice_number": "INV-2024-001234",
-  "confidence_overall": 0.95,
+  "document_type": "invoice | receipt | unknown",
   "supplier": {
-    "name": "Nome da Empresa Fornecedora",
-    "tax_id": "CNPJ/CPF",
-    "email": "email@empresa.com",
-    "phone": "+55 11 98765-4321",
-    "address": "Rua Exemplo, 123, São Paulo, SP",
-    "confidence": 0.95
-  },
-  "dates": {
-    "issue_date": "2024-04-20",
-    "due_date": "2024-05-20",
-    "payment_terms": "30 dias",
-    "confidence": 0.95
+    "name": "string or null",
+    "tax_id": "string or null",
+    "confidence": 0.0 to 1.0
   },
   "financial_summary": {
-    "currency": "BRL",
-    "subtotal": 1000.00,
-    "tax_amount": 150.00,
-    "discount_amount": 0.00,
-    "total": 1150.00,
-    "tax_rate": 0.15,
-    "confidence": 0.98
+    "subtotal": number or null,
+    "tax_amount": number or null,
+    "discount": number or null,
+    "total": number or null,
+    "currency": "string or null"
   },
   "items": [
     {
-      "description": "Serviço de Consultoria - Horas: 40",
-      "quantity": 40,
-      "unit_price": 25.00,
-      "total": 1000.00,
-      "category": "Serviços Profissionais",
-      "tax_rate": 0.15,
-      "confidence": 0.95
+      "description": "string",
+      "quantity": "number or null",
+      "unit_price": "number or null",
+      "total": "number or null"
     }
   ],
-  "quality_assessment": {
-    "overall_score": 92,
-    "completeness": 95,
-    "consistency": 90,
-    "format_compliance": 90,
-    "issues": [
-      "Campo endereço do cliente ausente",
-      "Banco não especificado"
-    ]
-  },
   "compliance": {
-    "has_required_fields": true,
-    "potential_fraud_flags": [],
-    "missing_information": ["endereco_cliente", "dados_bancarios"],
-    "suspicious_patterns": [],
-    "recommendations": [
-      "Verificar se imposto foi calculado corretamente",
-      "Pedir referência bancária do fornecedor",
-      "Confirmar que o total está correto"
-    ]
-  },
-  "raw_text": "TEXTO COMPLETO EXTRAÍDO DA FATURA...",
-  "document_summary": "Fatura emitida pela [Empresa] em [Data] referente a [Descrição dos serviços] no valor de [Total].",
-  "processing_notes": "Fatura em ótimo estado, OCR perfeito, todos os dados extraídos com sucesso.",
-  "ocr_quality": 0.98
+    "potential_fraud_flags": ["string array"],
+    "recommendations": ["string array"]
+  }
 }
 
-IMPORTANTE:
-- Todos os ids são opcionais (será preenchidos pelo sistema)
-- confidence_overall = mediana das confidences dos campos principais
-- Se um campo não existir no documento, deixe null (não omita)
-- Items é uma lista - cada item é uma linha da tabela
-- Sempre valide: subtotal + tax_amount - discount_amount = total"""
+🔍 EXTRACTION LOGIC:
+- Identify supplier from header/logo/tax identifier
+- Extract line items; empty array if none exist
+- Normalize OCR: Replace 'O'→'0' in numeric context, remove currency symbols from numbers
+
+🚨 FRAUD FLAGS (ADD IF):
+- Total ≠ calculated sum
+- Missing tax_id
+- Negative totals
+- Duplicate line items
+- Impossible values
+
+📥 DOCUMENT TO ANALYZE:
+
+"""
 
     def __init__(self):
         """Inicializa o cliente Gemini com a API key configurada."""
@@ -236,7 +221,8 @@ IMPORTANTE:
 
     def _validate_analysis_structure(self, analysis: Dict[str, Any]) -> None:
         """
-        Valida se a análise retornada possui a estrutura esperada para fatura.
+        Valida se a análise retornada possui a estrutura esperada.
+        Suporta formato simplificado conforme spec do usuário.
 
         Args:
             analysis: Dicionário com a análise
@@ -244,56 +230,43 @@ IMPORTANTE:
         Raises:
             ValueError: Se a estrutura for inválida
         """
-        required_fields = [
-            "document_type",
-            "extracted_invoice_number",
-            "confidence_overall",
-            "supplier",
-            "dates",
-            "financial_summary",
-            "items",
-            "quality_assessment",
-            "compliance",
-            "raw_text",
-            "document_summary",
-        ]
+        # Campos críticos obrigatórios (nova especificação simplificada)
+        required_fields = ["document_type", "supplier", "financial_summary", "compliance"]
 
-        # Validar campos principais
         for field in required_fields:
             if field not in analysis:
                 raise ValueError(f"Campo obrigatório ausente: {field}")
 
-        # Validar estruturas aninhadas
-        if not isinstance(analysis["supplier"], dict):
-            raise ValueError("Campo 'supplier' deve ser um objeto")
+        # Validar tipos dos campos estruturados
+        if not isinstance(analysis.get("supplier"), dict):
+            raise ValueError("'supplier' deve ser um objeto")
 
-        if not isinstance(analysis["dates"], dict):
-            raise ValueError("Campo 'dates' deve ser um objeto")
+        if not isinstance(analysis.get("financial_summary"), dict):
+            raise ValueError("'financial_summary' deve ser um objeto")
 
-        if not isinstance(analysis["financial_summary"], dict):
-            raise ValueError("Campo 'financial_summary' deve ser um objeto")
+        if not isinstance(analysis.get("compliance"), dict):
+            raise ValueError("'compliance' deve ser um objeto")
 
-        if not isinstance(analysis["items"], list):
-            raise ValueError("Campo 'items' deve ser uma lista")
+        if not isinstance(analysis.get("items", []), list):
+            raise ValueError("'items' deve ser uma lista")
 
-        if not isinstance(analysis["quality_assessment"], dict):
-            raise ValueError("Campo 'quality_assessment' deve ser um objeto")
+        # Validar supplier tem os campos mínimos
+        supplier = analysis["supplier"]
+        if "confidence" not in supplier:
+            raise ValueError("'supplier.confidence' é obrigatório")
 
-        if not isinstance(analysis["compliance"], dict):
-            raise ValueError("Campo 'compliance' deve ser um objeto")
+        if not (0 <= supplier.get("confidence", 0) <= 1):
+            raise ValueError("'supplier.confidence' deve estar entre 0 e 1")
 
-        # Validar confiança (0-1)
-        if not (0 <= analysis.get("confidence_overall", 0) <= 1):
-            raise ValueError("confidence_overall deve estar entre 0 e 1")
+        # Validar compliance tem os campos esperados
+        compliance = analysis["compliance"]
+        if not isinstance(compliance.get("potential_fraud_flags", []), list):
+            raise ValueError("'compliance.potential_fraud_flags' deve ser uma lista")
 
-        # Validar financial_summary
-        financial = analysis["financial_summary"]
-        if not all(k in financial for k in ["currency", "subtotal", "total", "confidence"]):
-            raise ValueError("financial_summary faltam campos obrigatórios")
+        if not isinstance(compliance.get("recommendations", []), list):
+            raise ValueError("'compliance.recommendations' deve ser uma lista")
 
-        # Validar items não está vazia
-        if len(analysis["items"]) == 0:
-            raise ValueError("items não pode estar vazia")
+        logger.info(f"✅ Análise validada com sucesso: {analysis.get('document_type')}")
 
 
 # Função auxiliar para compatibilidade com o padrão existente

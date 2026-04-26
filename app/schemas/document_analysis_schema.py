@@ -5,7 +5,49 @@ from decimal import Decimal
 
 
 # ========================================
-# 📋 INVOICE ITEMS - Itens da Fatura
+# 📋 SIMPLE EXTRACTION - Schema Minimalista
+# ========================================
+class SimpleInvoiceItem(BaseModel):
+    """Item extraído (schema minimalista)"""
+    description: Optional[str] = Field(None, description="Descrição do item")
+    quantity: Optional[float] = Field(None, description="Quantidade")
+    unit_price: Optional[float] = Field(None, description="Preço unitário")
+    total: Optional[float] = Field(None, description="Total do item")
+
+
+class SimpleSupplier(BaseModel):
+    """Informações do fornecedor (schema minimalista)"""
+    name: Optional[str] = Field(None, description="Nome do fornecedor")
+    tax_id: Optional[str] = Field(None, description="CNPJ/CPF/Tax ID")
+    confidence: float = Field(..., ge=0, le=1, description="Confiança (0-1)")
+
+
+class SimpleFinancialSummary(BaseModel):
+    """Resumo financeiro (schema minimalista)"""
+    subtotal: Optional[float] = Field(None, description="Subtotal")
+    tax_amount: Optional[float] = Field(None, description="Total de impostos")
+    discount: Optional[float] = Field(None, description="Desconto")
+    total: Optional[float] = Field(None, description="Total")
+    currency: Optional[str] = Field(None, description="Moeda (USD, BRL, EUR, etc)")
+
+
+class SimpleCompliance(BaseModel):
+    """Conformidade e recomendações (schema minimalista)"""
+    potential_fraud_flags: List[str] = Field(default_factory=list, description="Bandeiras de fraude")
+    recommendations: List[str] = Field(default_factory=list, description="Recomendações")
+
+
+class SimpleDocumentAnalysis(BaseModel):
+    """Análise de documento (schema minimalista - NOVO)"""
+    document_type: str = Field(..., description="invoice | receipt | unknown")
+    supplier: SimpleSupplier = Field(..., description="Informações do fornecedor")
+    financial_summary: SimpleFinancialSummary = Field(..., description="Resumo financeiro")
+    items: List[SimpleInvoiceItem] = Field(default_factory=list, description="Itens extraídos")
+    compliance: SimpleCompliance = Field(..., description="Verificações de conformidade")
+
+
+# ========================================
+# 📋 INVOICE ITEMS - Itens da Fatura (Legado)
 # ========================================
 class InvoiceItemExtraction(BaseModel):
     """Item extraído da fatura"""
@@ -19,7 +61,7 @@ class InvoiceItemExtraction(BaseModel):
 
 
 # ========================================
-# 💰 SUPPLIER INFO - Informações do Fornecedor
+# 💰 SUPPLIER INFO - Informações do Fornecedor (Legado)
 # ========================================
 class SupplierInfo(BaseModel):
     """Informações do fornecedor/prestador"""
