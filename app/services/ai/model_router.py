@@ -21,7 +21,7 @@ class ModelSelectionRequest(BaseModel):
 
 class ModelSelectionResponse(BaseModel):
     """Response da seleção de modelo"""
-    selected_model: Literal["gpt-4-turbo", "gemini-2.0-flash"] = Field(..., description="Modelo selecionado")
+    selected_model: Literal["gpt-4.1-mini", "gpt-4-turbo", "gemini-2.0-flash"] = Field(..., description="Modelo selecionado")
     reason: str = Field(..., description="Explicação da escolha")
     confidence: float = Field(..., ge=0, le=1, description="Confiança da seleção")
 
@@ -187,15 +187,15 @@ class OpenAILikeProvider(AIProvider):
         try:
             from openai import AsyncOpenAI
             
-            # Uses HF_TOKEN by default (HuggingFace), falls back to OPENAI_API_KEY
-            api_key = os.getenv("HF_TOKEN") or os.getenv("OPENAI_API_KEY", "dummy_key")
-            # Default to HuggingFace router URL
-            base_url = os.getenv("AI_BASE_URL", "https://router.huggingface.co/v1")
+            # Use OPENAI_API_KEY for OpenAI models, HF_TOKEN for HuggingFace models
+            api_key = os.getenv("OPENAI_API_KEY") or os.getenv("HF_TOKEN", "dummy_key")
+            base_url = os.getenv("AI_BASE_URL")  # None = use default OpenAI URL
             
-            self.client = AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url
-            )
+            kwargs = {"api_key": api_key}
+            if base_url:
+                kwargs["base_url"] = base_url
+            
+            self.client = AsyncOpenAI(**kwargs)
         except ImportError:
             logger.warning("openai package not installed. OpenAILikeProvider will fail if used.")
             self.client = None
@@ -269,19 +269,21 @@ class ModelRouter:
     
     # Pre-defined model configurations
     MODELS = {
-        "fast-model": "gpt-3.5-turbo",
+        "fast-model": "gpt-4.1-mini",
         "accurate-model": "gpt-4-turbo",
-        "qwen": "Qwen/Qwen2.5-VL-7B-Instruct:hyperbolic"
+        "cost-optimized": "gpt-4.1-mini",
+        "qwen": "Qwen/Qwen2.5-VL-7B-Instruct:hyperbolic",
     }
     
     def __init__(self):
         self.provider = OpenAILikeProvider()
         
-    async def call_model(self, prompt: str, model_type: str = "qwen", image_url: Optional[str] = None) -> str:
+    async def call_model(self, prompt: str, model_type: str = "cost-optimized", image_url: Optional[str] = None) -> str:
         """
         Routes the prompt (and optional image) to the selected model type.
+        Default: cost-optimized (gpt-4.1-mini)
         """
-        target_model = self.MODELS.get(model_type, "Qwen/Qwen2.5-VL-7B-Instruct:hyperbolic")
+        target_model = self.MODELS.get(model_type, "gpt-4.1-mini")
         logger.info(f"Routing request to model: {target_model} (type: {model_type})")
         
         return await self.provider.generate_response(prompt, target_model, image_url=image_url)

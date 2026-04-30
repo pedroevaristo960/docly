@@ -26,7 +26,7 @@ class User(Base):
     )
 
     role: Mapped[str] = mapped_column(
-        Enum("admin", "member", name="user_roles"),
+        Enum("superadmin", "admin", "member", name="user_roles"),
         nullable=False,
         default="member",
         index=True

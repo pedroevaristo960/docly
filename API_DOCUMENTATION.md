@@ -1,8 +1,8 @@
 # 📚 Guia Completo - Integração Frontend com Docly API
 
 **API Base:** `https://docly-xy7f.onrender.com`  
-**Versão:** 2.0.0 ✨ **NOVO** - Respostas Padronizadas  
-**Data:** 24 de Abril de 2026
+**Versão:** 2.1.0 ✨ **PROFISSIONAL** - Multi-tenancy & Roles  
+**Data:** 30 de Abril de 2026
 
 ---
 
@@ -25,9 +25,17 @@
    - Novo campo opcional para armazenar ID único do texto extraído
    - Será preenchido após processamento de IA/OCR
 
-4. **Novo endpoint: Atualizar Plano da Empresa**
-   - `POST /api/companies/{company_id}/plan`
-   - Permite mudar plan, subscription_status e Stripe IDs
+4. **Nomes de Rotas Padronizados (Plural)**
+   - Todas as rotas agora usam o plural (ex: `/api/users` em vez de `/api/user`).
+
+5. **Multi-tenancy Explícita & Isolamento**
+   - Utilizadores sem papel `superadmin` estão restritos aos dados da sua própria `company_id`.
+   - Filtros automáticos aplicados em todas as listagens.
+
+6. **Hierarquia de Permissões (RBAC)**
+   - `superadmin`: Acesso global total.
+   - `admin`: Administrador de uma empresa específica.
+   - `member`: Utilizador regular de uma empresa.
 
 ---
 
@@ -99,32 +107,49 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### 2.1 - Criar Utilizador (Admin only)
 
-```http
-POST /api/user/register
-Content-Type: application/json
-Authorization: Bearer {token}
+**Endpoint:** `POST /api/users/register`
 
-{
-  "name": "João Silva",
-  "email": "joao@exemplo.com",
-  "password": "senha_segura",
-  "role": "member"
-}
-```
+---
 
-**Response (201 Created):**
+### 2.2 - Obter Detalhes do Utilizador
 
+**Endpoint:** `GET /api/users/{user_id}`
+
+**Response (200 OK):**
 ```json
 {
-  "id": 1,
-  "name": "João Silva",
-  "email": "joao@exemplo.com",
-  "role": "member",
-  "company_id": null,
-  "created_at": "2026-04-23T10:30:00Z",
-  "updated_at": "2026-04-23T10:30:00Z"
+  "success": true,
+  "message": "Utilizador obtido com sucesso",
+  "data": {
+    "id": 1,
+    "name": "João Silva",
+    "email": "joao@empresa.com",
+    "role": "admin",
+    "company_id": 1
+  },
+  "timestamp": "2026-04-30T22:00:00Z"
 }
 ```
+
+---
+
+### 2.3 - Listar Utilizadores
+
+**Endpoint:** `GET /api/users`
+
+*Note: Se fores `admin` de empresa, verás apenas utilizadores da tua empresa.*
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Utilizadores listados com sucesso",
+  "data": [...],
+  "timestamp": "2026-04-30T22:00:00Z"
+}
+```
+
+
 
 **Validações:**
 
@@ -1312,7 +1337,294 @@ async function processDocumentComplete(file) {
 
 ---
 
-## 🚨 Best Practices ✨ Atualizado
+## 📊 Seção 11: Dashboard & Analytics ✨ NOVO
+
+Endpoints para obter estatísticas, tendências e resumos financeiros.
+
+### 11.1 - Resumo Geral
+
+```http
+GET /api/dashboard/summary
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):**
+```json
+{
+  "total_invoices": 150,
+  "total_value": "125000.50",
+  "processed_count": 120,
+  "pending_count": 20,
+  "failed_count": 10,
+  "currency": "EUR"
+}
+```
+
+### 11.2 - Tendência Mensal
+
+```http
+GET /api/dashboard/monthly-trend?year=2026
+Authorization: Bearer {token}
+```
+
+### 11.3 - Top Fornecedores
+
+```http
+GET /api/dashboard/top-suppliers?limit=10
+Authorization: Bearer {token}
+```
+
+### 11.4 - Dashboard Completo
+
+```http
+GET /api/dashboard/full
+Authorization: Bearer {token}
+```
+
+---
+
+## ⚙️ Seção 12: Tarefas de OCR (OCR Jobs)
+
+Gerencie o processamento de OCR de documentos.
+
+### 12.1 - Criar Tarefa de OCR
+
+```http
+POST /api/ocr-jobs
+Content-Type: application/json
+Authorization: Bearer {token}
+
+{
+  "document_id": 123,
+  "status": "pending"
+}
+```
+
+### 12.2 - Consultar Status do OCR
+
+```http
+GET /api/ocr-jobs/{job_id}
+Authorization: Bearer {token}
+```
+
+---
+
+## 🧠 Seção 13: Seleção Inteligente de Modelo (Model Router)
+
+Endpoint para determinar qual o melhor modelo de IA para processar um documento específico.
+
+### 13.1 - Selecionar Melhor Modelo
+
+```http
+POST /api/v1/models/select
+Content-Type: application/json
+
+{
+  "ocr_quality": "medium",
+  "complexity": "high",
+  "priority": "accuracy"
+}
+```
+
+**Opções de `priority`:** `accuracy`, `speed`, `cost`
+
+**Response (200 OK):**
+```json
+{
+  "selected_model": "gpt-4.1-mini",
+  "reason": "Cost prioritized → GPT-4.1-mini is optimal",
+  "confidence": 0.85
+}
+```
+
+---
+
+## 🤖 Seção 14: Análise de Documentos com IA (OpenAI GPT-4.1-mini)
+
+Motor de extração financeira de alta precisão usando **GPT-4.1-mini** — o modelo mais eficiente em custo da OpenAI.
+
+**Base Path:** `/api/v1/analysis`
+
+### Configuração
+
+Adicione ao `.env`:
+```bash
+OPENAI_API_KEY=sk-proj-SUA_CHAVE_AQUI
+```
+
+### 14.1 - Health Check
+
+Verifica se o serviço está operacional.
+
+```http
+GET /api/v1/analysis/health
+```
+
+**Response (200 OK):**
+```json
+{
+  "status": "ok",
+  "service": "openai-document-analyzer",
+  "model": "gpt-4.1-mini"
+}
+```
+
+---
+
+### 14.2 - Analisar Texto (OCR)
+
+Analisa texto puro extraído de um documento (via OCR ou digitação).
+
+```http
+POST /api/v1/analysis/analyze/text
+Content-Type: application/json
+Authorization: Bearer {token}
+
+{
+  "texto": "FATURA Nº INV-2026-0042\nData: 28/04/2026\nFornecedor: TechParts Angola Lda\nNIF: 5417892301\n\nDescrição                  Qtd    Preço Unit.    Total\n--------------------------------------------------\nCabo HDMI 2.1 Premium       5      1.250,00 AOA   6.250,00 AOA\nAdaptador USB-C Multiport    3      3.800,00 AOA  11.400,00 AOA\nTeclado Mecânico RGB         2      8.500,00 AOA  17.000,00 AOA\n\nSubtotal:  34.650,00 AOA\nIVA (14%):  4.851,00 AOA\nTotal:     39.501,00 AOA",
+  "document_type": "invoice"
+}
+```
+
+**JavaScript Example:**
+
+```javascript
+async function analyzeText(texto) {
+  const response = await fetch('/api/v1/analysis/analyze/text', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${localStorage.getItem('token')}`
+    },
+    body: JSON.stringify({ texto, document_type: 'invoice' })
+  });
+
+  if (!response.ok) throw new Error('Análise falhou');
+  return await response.json();
+}
+```
+
+---
+
+### 14.3 - Analisar Ficheiro (Upload de Imagem)
+
+Envia uma imagem diretamente para análise via GPT-4.1-mini Vision.
+
+**Formatos suportados:** JPG, PNG, WebP, GIF
+
+```bash
+curl -X POST /api/v1/analysis/analyze/file \
+  -H "Authorization: Bearer TOKEN" \
+  -F "file=@fatura.png" \
+  -F "document_type=invoice"
+```
+
+**JavaScript Example (FormData):**
+
+```javascript
+async function analyzeFile(fileInput) {
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  formData.append('document_type', 'invoice');
+
+  const response = await fetch('/api/v1/analysis/analyze/file', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${localStorage.getItem('token')}`
+    },
+    body: formData  // NÃO definir Content-Type, o browser faz automaticamente
+  });
+
+  if (!response.ok) throw new Error('Análise falhou');
+  return await response.json();
+}
+```
+
+---
+
+### 14.4 - Analisar Base64
+
+Envia uma imagem codificada em Base64 para análise. Útil para integrações mobile ou quando o ficheiro já está em memória.
+
+```bash
+curl -X POST /api/v1/analysis/analyze/base64 \
+  -H "Authorization: Bearer TOKEN" \
+  -F "file_data=BASE64_STRING_AQUI" \
+  -F "mime_type=image/png" \
+  -F "document_type=invoice"
+```
+
+---
+
+### 14.5 - Resposta Padrão da Análise
+
+Todos os endpoints de análise retornam o mesmo formato:
+
+```json
+{
+  "status": "success",
+  "timestamp": "2026-04-30T23:42:00Z",
+  "analysis": {
+    "document_type": "invoice",
+    "supplier": {
+      "name": "TechParts Angola Lda",
+      "tax_id": "5417892301"
+    },
+    "financial_summary": {
+      "subtotal": 34650.00,
+      "tax_amount": 4851.00,
+      "discount": null,
+      "total": 39501.00,
+      "currency": "AOA"
+    },
+    "items": [
+      {
+        "description": "Cabo HDMI 2.1 Premium",
+        "quantity": 5,
+        "unit_price": 1250.00,
+        "total": 6250.00
+      },
+      {
+        "description": "Adaptador USB-C Multiport",
+        "quantity": 3,
+        "unit_price": 3800.00,
+        "total": 11400.00
+      },
+      {
+        "description": "Teclado Mecânico RGB",
+        "quantity": 2,
+        "unit_price": 8500.00,
+        "total": 17000.00
+      }
+    ],
+    "compliance": {
+      "potential_fraud_flags": [],
+      "recommendations": ["Verifique se subtotal + IVA = total"]
+    }
+  },
+  "model": "gpt-4.1-mini",
+  "document_type": "invoice",
+  "tokens_used": {
+    "input": 450,
+    "output": 280,
+    "total": 730
+  }
+}
+```
+
+**Campos importantes:**
+
+| Campo | Descrição |
+|-------|-----------|
+| `analysis.supplier.name` | Nome do fornecedor extraído |
+| `analysis.financial_summary.total` | Valor total da fatura |
+| `analysis.items[]` | Lista detalhada de itens |
+| `analysis.compliance.potential_fraud_flags` | Sinais de possível fraude |
+| `tokens_used.total` | Total de tokens consumidos (para controle de custos) |
+
+---
+
+## 🚨 Best Practices
 
 ### Segurança
 
@@ -1326,20 +1638,26 @@ async function processDocumentComplete(file) {
 - ✅ Cache faturas localmente após download
 - ✅ Implemente lazy loading em listas longas
 
-### Análise com Gemini
+### Análise com OpenAI GPT-4.1-mini
 
-- ✅ Verifique `quality_assessment.overall_score` antes de criar fatura automaticamente
-- ✅ Sempre mostre `compliance.recommendations` ao utilizador
-- ✅ Se `potential_fraud_flags` não está vazio, marque fatura para revisão manual
-- ✅ Use `processing_time_seconds` para informar ao utilizador tempo estimado
+- ✅ Verifique `compliance.potential_fraud_flags` antes de criar fatura automaticamente
+- ✅ Se houver flags de fraude, marque a fatura para revisão manual
+- ✅ Monitorize `tokens_used.total` para controlar custos da API
+- ✅ Para imagens, use resolução mínima de 800px para melhor extração
+- ✅ Prefira enviar imagens em PNG para melhor qualidade de OCR
 
-### Tratamento de Erros ✨ Atualizado
+### Tratamento de Erros
 
-- ✅ Sempre verificar `response.ok`
-- ✅ Implementar retry com backoff exponencial
-- ✅ Mostrar mensagens de erro amigáveis ao utilizador
-- ✅ Lembrar que DELETE agora retorna 200 OK (não 204)
-- ✅ Dados de sucesso estão em `response.data` (POST/PUT/DELETE)
+| Status | Significado | Ação |
+|--------|-------------|------|
+| `200` | Sucesso | Processar `data` |
+| `400` | Formato inválido | Verificar body/ficheiro |
+| `401` | Token inválido | Re-autenticar |
+| `403` | Sem permissão (tenancy) | Verificar empresa/role |
+| `422` | IA retornou dados inválidos | Tentar novamente |
+| `429` | Quota da API excedida | Verificar billing OpenAI |
+| `500` | Erro interno | Retry com backoff |
+| `503` | API key não configurada | Verificar `.env` |
 
 ---
 
@@ -1347,4 +1665,6 @@ async function processDocumentComplete(file) {
 
 **Status da API:** `GET http://localhost:8000/`  
 **Documentação Interativa:** `http://localhost:8000/docs` (Swagger UI)  
+**Health Check IA:** `GET http://localhost:8000/api/v1/analysis/health`
+
 **Versão:** 2.0.0 ✨ (Respostas Padronizadas)

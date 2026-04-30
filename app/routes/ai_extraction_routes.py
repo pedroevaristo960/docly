@@ -7,7 +7,7 @@ from app.models.user import User
 from app.services.ai_extraction_service import AIExtractionService
 from app.services.ai.ai_extraction_service import AIExtractionPipeline
 from app.schemas.ai_extraction_schema import AIExtractionCreate, AIExtractionUpdate, AIExtractionResponse, ProcessDocumentRequest
-from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse
+from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse, OperationResponse
 from app.core.errors import NotFoundError
 
 router = APIRouter(tags=["AI Extractions"])
@@ -65,16 +65,36 @@ async def process_and_create_extraction(
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"AI processing failed: {str(e)}")
 
-@router.get("/ai-extractions/{extraction_id}", response_model=AIExtractionResponse)
+@router.get("/ai-extractions/{extraction_id}", response_model=OperationResponse)
 async def get_extraction(extraction_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
-        return await service.get_by_id(db, extraction_id)
+        extraction = await service.get_by_id(db, extraction_id)
+        # Tenancy check via parent Document
+        from app.services.document_service import DocumentService
+        doc_service = DocumentService()
+        doc = await doc_service.get_by_id(db, extraction.document_id)
+        
+        if current_user.role != "superadmin" and doc.company_id != current_user.company_id:
+            raise HTTPException(status_code=403, detail="Não tens permissão para aceder a esta extração")
+            
+        return OperationResponse(
+            message="Extração obtida com sucesso",
+            data=AIExtractionResponse.model_validate(extraction)
+        )
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.get("/ai-extractions", response_model=List[AIExtractionResponse])
+@router.get("/ai-extractions", response_model=OperationResponse)
 async def get_extractions(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return await service.get_all(db)
+    """Apenas superadmin pode listar todas as extrações globalmente."""
+    if current_user.role != "superadmin":
+         raise HTTPException(status_code=403, detail="Aceda através do documento para ver extrações relacionadas")
+         
+    extractions = await service.get_all(db)
+    return OperationResponse(
+        message="Extrações listadas com sucesso",
+        data=[AIExtractionResponse.model_validate(e) for e in extractions]
+    )
 
 @router.put("/ai-extractions/{extraction_id}", response_model=UpdatedResponse)
 async def update_extraction(extraction_id: int, data: AIExtractionUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):

@@ -12,3 +12,7 @@ class UserRepository(BaseRepository[User]):
     async def get_by_email(self, db: AsyncSession, email: str) -> User | None:
         result = await db.execute(select(User).filter(User.email == email))
         return result.scalars().first()
+
+    async def get_by_company(self, db: AsyncSession, company_id: int) -> list[User]:
+        result = await db.execute(select(User).filter(User.company_id == company_id))
+        return result.scalars().all()

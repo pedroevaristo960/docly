@@ -20,6 +20,9 @@ class DocumentService:
     async def get_all(self, db: AsyncSession) -> list[Document]:
         return await self.repo.get_all(db)
 
+    async def get_all_by_company(self, db: AsyncSession, company_id: int) -> list[Document]:
+        return await self.repo.get_by_company(db, company_id)
+
     async def update_by_id(self, db: AsyncSession, document_id: int, data) -> Document:
         document = await self.get_by_id(db, document_id)
         for key, value in data.model_dump(exclude_unset=True).items():

@@ -56,10 +56,21 @@ async def get_current_user(
         raise credentials_exception
     return user
 
+async def get_current_superadmin(
+    current_user: User = Depends(get_current_user)
+) -> User:
+    if current_user.role != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas administradores globais podem aceder a este recurso",
+        )
+    return current_user
+
 async def get_current_admin(
     current_user: User = Depends(get_current_user)
 ) -> User:
-    if current_user.role != "admin":
+    """Retorna o utilizador se for superadmin ou admin de empresa."""
+    if current_user.role not in ["superadmin", "admin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Não tens permissões de administrador para aceder a este recurso",

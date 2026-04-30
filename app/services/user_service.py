@@ -28,6 +28,9 @@ class UserService:
     async def get_all_users(self, db: AsyncSession) -> list[User]:
         return await self.repo.get_all(db)
 
+    async def get_users_by_company(self, db: AsyncSession, company_id: int) -> list[User]:
+        return await self.repo.get_by_company(db, company_id)
+
     async def delete_user(self, db: AsyncSession, user_id: int):
         user = await self.get_user(db, user_id)
         await self.repo.delete(db, user)

@@ -1,11 +1,12 @@
 """
 OpenAI Document Analyzer - High-Precision Financial Document Extraction Engine
-Powered by OpenAI GPT-4 (Primary) with fallback support
+Powered by OpenAI GPT-4.1-mini (cost-optimized) with vision support
 """
 import logging
 import json
+import base64
 from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from openai import AsyncOpenAI
 
@@ -16,67 +17,33 @@ logger = logging.getLogger(__name__)
 
 class OpenAIDocumentAnalyzer:
     """
-    Serviço de análise de documentos financeiros usando OpenAI GPT-4.1.
-    Extrai dados estruturados compatíveis com modelos de banco de dados.
-    Motor principal: GPT-4-Turbo (backup: GPT-4)
+    Serviço de análise de documentos financeiros usando OpenAI GPT-4.1-mini.
+    Modelo optimizado para custo: ~60% mais barato que GPT-4-turbo, 
+    mantendo qualidade profissional para extração financeira.
+    
+    Suporta:
+    - Análise de texto puro (OCR)
+    - Análise de imagens (JPG, PNG, WebP) via Vision
+    - Análise de ficheiros em base64
     """
 
-    SYSTEM_PROMPT = """You are a high-precision financial document extraction engine powered by OpenAI GPT-4.
+    # Modelo principal: gpt-4.1-mini (melhor custo-benefício)
+    MODEL = "gpt-4.1-mini"
 
-Your task is to analyze invoices, receipts, or billing documents (PDF text or image-extracted text) and return structured, validated data.
+    SYSTEM_PROMPT = """You are a high-precision financial document extraction engine.
 
-This system is used in production. Accuracy is critical."""
+Your task is to analyze invoices, receipts, or billing documents and return structured, validated JSON data.
 
-    EXTRACTION_PROMPT = """You are a high-precision financial document extraction engine powered by OpenAI GPT-4.1.
+RULES:
+1. Return ONLY valid JSON. No explanations, no markdown, no extra text.
+2. Do NOT hallucinate. If a value is not present, return null.
+3. Extract values exactly as shown. Do not modify numbers except removing currency symbols.
+4. Validate: subtotal + tax_amount - discount ≈ total. If inconsistent, keep originals and flag in compliance.
+5. Dates in ISO 8601 (YYYY-MM-DD). If unclear, return null.
+6. Detect currency explicitly (USD, EUR, BRL, AOA). If absent, return null.
+7. If no items exist, return empty array [].
 
-Your task is to analyze invoices, receipts, or billing documents (PDF text or image-extracted text) and return structured, validated data.
-
----
-
-## 🎯 OBJECTIVE
-
-Extract accurate financial and supplier information and return ONLY a valid JSON object.
-
-This system is used in production. Accuracy is critical.
-
----
-
-## ⚠️ STRICT RULES (NON-NEGOTIABLE)
-
-1. OUTPUT FORMAT
-   * Return ONLY valid JSON.
-   * No explanations, no markdown, no extra text.
-
-2. NO HALLUCINATION
-   * Do NOT infer missing data.
-   * If a value is not explicitly present, return null.
-
-3. ACCURACY FIRST
-   * Extract values exactly as shown in the document.
-   * Do not modify numbers except removing currency symbols.
-
-4. FINANCIAL VALIDATION
-   * Ensure consistency:
-     subtotal + tax_amount - discount = total
-   * If inconsistent:
-     * keep original values
-     * add note in compliance.recommendations
-
-5. DATE FORMAT
-   * Use ISO 8601 format: YYYY-MM-DD
-   * If unclear, return null
-
-6. CURRENCY
-   * Detect explicitly (USD, EUR, BRL, AOA, etc.)
-   * If not present, return null
-
-7. ITEMS
-   * If no items exist, return []
-
----
-
-## 🧾 OUTPUT SCHEMA (MANDATORY)
-
+OUTPUT SCHEMA:
 {
   "document_type": "invoice | receipt | unknown",
   "supplier": {
@@ -84,239 +51,183 @@ This system is used in production. Accuracy is critical.
     "tax_id": "string or null"
   },
   "financial_summary": {
-    "subtotal": "number or null",
-    "tax_amount": "number or null",
-    "discount": "number or null",
-    "total": "number or null",
+    "subtotal": number or null,
+    "tax_amount": number or null,
+    "discount": number or null,
+    "total": number or null,
     "currency": "string or null"
   },
   "items": [
     {
       "description": "string",
-      "quantity": "number or null",
-      "unit_price": "number or null",
-      "total": "number or null"
+      "quantity": number or null,
+      "unit_price": number or null,
+      "total": number or null
     }
   ],
   "compliance": {
     "potential_fraud_flags": ["string array"],
     "recommendations": ["string array"]
   }
-}
-
----
-
-## 📥 DOCUMENT TO ANALYZE
-
-{document_content}
-
----
-
-## 📤 OUTPUT
-
-Return ONLY the JSON object. No other text."""
+}"""
 
     def __init__(self):
         """Inicializa o cliente OpenAI com a API key configurada."""
         settings = get_settings()
-        if not settings.OPENAI_API_KEY:
+        api_key = settings.OPENAI_API_KEY
+        if not api_key:
             raise ValueError(
                 "OPENAI_API_KEY não está configurada. "
                 "Adicione OPENAI_API_KEY ao arquivo .env"
             )
-        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        self.model = "gpt-4-turbo"  # Primary model
-        self.fallback_model = "gpt-4"  # Fallback
-        logger.info(f"OpenAI Document Analyzer inicializado com sucesso (modelo: {self.model})")
+        self.client = AsyncOpenAI(api_key=api_key)
+        logger.info(f"OpenAI Document Analyzer inicializado (modelo: {self.MODEL})")
+
+    def _clean_json(self, text: str) -> str:
+        """Remove markdown code fences da resposta."""
+        text = text.strip()
+        if text.startswith("```json"):
+            text = text[7:]
+        elif text.startswith("```"):
+            text = text[3:]
+        if text.endswith("```"):
+            text = text[:-3]
+        return text.strip()
+
+    def _validate_structure(self, data: Dict[str, Any]) -> None:
+        """Valida se a análise possui a estrutura mínima esperada."""
+        required = ["document_type", "supplier", "financial_summary", "items", "compliance"]
+        for field in required:
+            if field not in data:
+                raise ValueError(f"Campo obrigatório ausente na resposta da IA: {field}")
+
+        if not isinstance(data.get("supplier"), dict):
+            raise ValueError("'supplier' deve ser um objeto")
+        if not isinstance(data.get("financial_summary"), dict):
+            raise ValueError("'financial_summary' deve ser um objeto")
+        if not isinstance(data.get("items", []), list):
+            raise ValueError("'items' deve ser uma lista")
+        if not isinstance(data.get("compliance"), dict):
+            raise ValueError("'compliance' deve ser um objeto")
+
+        logger.info(f"✅ Análise validada: {data.get('document_type')}")
 
     async def analyze_text(self, text: str, document_type: str = "invoice") -> Dict[str, Any]:
         """
         Analisa um documento de texto puro.
 
         Args:
-            text: Conteúdo de texto do documento
+            text: Conteúdo de texto do documento (ex: texto OCR)
             document_type: Tipo de documento (default: "invoice")
 
         Returns:
             Dict contendo a análise estruturada
         """
         try:
-            logger.info(f"Iniciando análise OpenAI de {document_type} (modelo: {self.model})")
-
-            prompt = self.EXTRACTION_PROMPT.replace("{document_content}", text)
+            logger.info(f"Iniciando análise de texto ({self.MODEL})")
 
             response = await self.client.chat.completions.create(
-                model=self.model,
+                model=self.MODEL,
                 messages=[
                     {"role": "system", "content": self.SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt}
+                    {"role": "user", "content": f"Analyze this {document_type} document:\n\n{text}"}
                 ],
-                temperature=0.0,  # Deterministic for financial accuracy
-                timeout=60,
+                temperature=0.0,
+                max_tokens=4096,
             )
 
-            response_text = response.choices[0].message.content.strip()
-
-            # Remover markdown code blocks se existirem
-            if response_text.startswith("```json"):
-                response_text = response_text[7:]
-            if response_text.startswith("```"):
-                response_text = response_text[3:]
-            if response_text.endswith("```"):
-                response_text = response_text[:-3]
-
-            response_text = response_text.strip()
-
-            # Parse JSON
-            analysis_result = json.loads(response_text)
-
-            # Validar estrutura
-            self._validate_analysis_structure(analysis_result)
+            raw = self._clean_json(response.choices[0].message.content)
+            analysis = json.loads(raw)
+            self._validate_structure(analysis)
 
             return {
                 "status": "success",
-                "timestamp": datetime.utcnow().isoformat(),
-                "analysis": analysis_result,
-                "model": self.model,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "analysis": analysis,
+                "model": self.MODEL,
                 "document_type": document_type,
+                "tokens_used": {
+                    "input": response.usage.prompt_tokens if response.usage else None,
+                    "output": response.usage.completion_tokens if response.usage else None,
+                    "total": response.usage.total_tokens if response.usage else None,
+                },
             }
 
         except json.JSONDecodeError as e:
-            logger.error(f"Erro ao fazer parse do JSON da resposta: {e}")
-            raise ValueError(
-                "OpenAI retornou uma resposta inválida. Tente novamente."
-            )
+            logger.error(f"Erro ao fazer parse do JSON: {e}")
+            raise ValueError("OpenAI retornou resposta inválida. Tente novamente.")
         except Exception as e:
             logger.error(f"Erro durante análise de texto: {e}")
             raise
 
     async def analyze_file(
-        self, file_bytes: bytes, mime_type: str = "application/pdf", document_type: str = "invoice"
+        self,
+        file_bytes: bytes,
+        mime_type: str = "image/png",
+        document_type: str = "invoice",
     ) -> Dict[str, Any]:
         """
-        Analisa um documento a partir de bytes (PDF ou imagem).
+        Analisa um documento a partir de bytes (imagem).
+        Usa GPT-4.1-mini com Vision para processar a imagem diretamente.
 
         Args:
             file_bytes: Conteúdo binário do arquivo
-            mime_type: Tipo MIME do arquivo (application/pdf, image/jpeg, image/png)
+            mime_type: Tipo MIME (image/jpeg, image/png, image/webp)
             document_type: Tipo de documento (default: "invoice")
 
         Returns:
             Dict contendo a análise estruturada
         """
         try:
-            logger.info(
-                f"Iniciando análise OpenAI de arquivo binário (mime_type: {mime_type}, tipo: {document_type})"
-            )
+            logger.info(f"Iniciando análise de ficheiro ({mime_type}, {self.MODEL})")
 
-            import base64
-            
-            # Encodar arquivo em base64 para enviar para OpenAI
-            file_base64 = base64.standard_b64encode(file_bytes).decode("utf-8")
+            # Converter para base64 data URI
+            file_b64 = base64.standard_b64encode(file_bytes).decode("utf-8")
+            data_uri = f"data:{mime_type};base64,{file_b64}"
 
-            # Determinar o media type para a API da OpenAI
-            openai_mime_type = mime_type
-            if mime_type == "application/pdf":
-                # OpenAI não suporta PDF direto na versão de análise de imagem
-                # Vamos converter para texto ou usar uma abordagem alternativa
-                logger.warning("PDF recebido - será processado como imagem/documento")
-                openai_mime_type = "image/png"  # Fallback (idealmente já teria OCR)
-            
-            # Preparar mensagem com conteúdo codificado
             response = await self.client.chat.completions.create(
-                model=self.model,
+                model=self.MODEL,
                 messages=[
                     {"role": "system", "content": self.SYSTEM_PROMPT},
                     {
                         "role": "user",
                         "content": [
-                            {"type": "text", "text": self.EXTRACTION_PROMPT.replace("{document_content}", "[IMAGE/DOCUMENT CONTENT]")},
+                            {
+                                "type": "text",
+                                "text": f"Analyze this {document_type} document image and extract all financial data.",
+                            },
                             {
                                 "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:{openai_mime_type};base64,{file_base64}",
-                                    "detail": "high",  # High detail for financial accuracy
-                                }
-                            }
-                        ]
-                    }
+                                "image_url": {"url": data_uri, "detail": "high"},
+                            },
+                        ],
+                    },
                 ],
                 temperature=0.0,
-                timeout=60,
+                max_tokens=4096,
             )
 
-            response_text = response.choices[0].message.content.strip()
-
-            # Remover markdown code blocks se existirem
-            if response_text.startswith("```json"):
-                response_text = response_text[7:]
-            if response_text.startswith("```"):
-                response_text = response_text[3:]
-            if response_text.endswith("```"):
-                response_text = response_text[:-3]
-
-            response_text = response_text.strip()
-
-            # Parse JSON
-            analysis_result = json.loads(response_text)
-
-            # Validar estrutura
-            self._validate_analysis_structure(analysis_result)
+            raw = self._clean_json(response.choices[0].message.content)
+            analysis = json.loads(raw)
+            self._validate_structure(analysis)
 
             return {
                 "status": "success",
-                "timestamp": datetime.utcnow().isoformat(),
-                "analysis": analysis_result,
-                "model": self.model,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "analysis": analysis,
+                "model": self.MODEL,
                 "file_type": mime_type,
                 "document_type": document_type,
+                "tokens_used": {
+                    "input": response.usage.prompt_tokens if response.usage else None,
+                    "output": response.usage.completion_tokens if response.usage else None,
+                    "total": response.usage.total_tokens if response.usage else None,
+                },
             }
 
         except json.JSONDecodeError as e:
-            logger.error(f"Erro ao fazer parse do JSON da resposta: {e}")
-            raise ValueError(
-                "OpenAI retornou uma resposta inválida. Tente novamente."
-            )
+            logger.error(f"Erro ao fazer parse do JSON: {e}")
+            raise ValueError("OpenAI retornou resposta inválida. Tente novamente.")
         except Exception as e:
-            logger.error(f"Erro durante análise de arquivo: {e}")
+            logger.error(f"Erro durante análise de ficheiro: {e}")
             raise
-
-    def _validate_analysis_structure(self, analysis: Dict[str, Any]) -> None:
-        """
-        Valida se a análise retornada possui a estrutura esperada.
-
-        Args:
-            analysis: Dicionário com a análise
-
-        Raises:
-            ValueError: Se a estrutura for inválida
-        """
-        # Campos críticos obrigatórios
-        required_fields = ["document_type", "supplier", "financial_summary", "items", "compliance"]
-
-        for field in required_fields:
-            if field not in analysis:
-                raise ValueError(f"Campo obrigatório ausente: {field}")
-
-        # Validar tipos dos campos estruturados
-        if not isinstance(analysis.get("supplier"), dict):
-            raise ValueError("'supplier' deve ser um objeto")
-
-        if not isinstance(analysis.get("financial_summary"), dict):
-            raise ValueError("'financial_summary' deve ser um objeto")
-
-        if not isinstance(analysis.get("compliance"), dict):
-            raise ValueError("'compliance' deve ser um objeto")
-
-        if not isinstance(analysis.get("items", []), list):
-            raise ValueError("'items' deve ser uma lista")
-
-        # Validar compliance tem os campos esperados
-        compliance = analysis["compliance"]
-        if not isinstance(compliance.get("potential_fraud_flags", []), list):
-            raise ValueError("'compliance.potential_fraud_flags' deve ser uma lista")
-
-        if not isinstance(compliance.get("recommendations", []), list):
-            raise ValueError("'compliance.recommendations' deve ser uma lista")
-
-        logger.info(f"✅ Análise validada com sucesso: {analysis.get('document_type')}")

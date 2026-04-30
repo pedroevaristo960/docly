@@ -78,6 +78,4 @@ class InvoiceService:
         return {"message": "Fatura apagada"}
 
     async def get_by_company(self, db: AsyncSession, company_id: int) -> list[Invoice]:
-        # Needs to be implemented in repository, fallback to returning all for now
-        invoices = await self.repo.get_all(db)
-        return [i for i in invoices if i.company_id == company_id]
+        return await self.repo.get_by_company(db, company_id)

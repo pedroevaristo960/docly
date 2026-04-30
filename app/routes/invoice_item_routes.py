@@ -6,7 +6,7 @@ from app.core.security import get_current_user
 from app.models.user import User
 from app.services.invoice_item_service import InvoiceItemService
 from app.schemas.invoice_item_schema import InvoiceItemCreate, InvoiceItemUpdate, InvoiceItemResponse
-from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse
+from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse, OperationResponse
 from app.core.errors import NotFoundError
 
 router = APIRouter(tags=["Invoice Items"])
@@ -23,16 +23,36 @@ async def create_item(data: InvoiceItemCreate, db: AsyncSession = Depends(get_db
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Erro ao criar item: {str(e)}")
 
-@router.get("/invoice-items/{item_id}", response_model=InvoiceItemResponse)
+@router.get("/invoice-items/{item_id}", response_model=OperationResponse)
 async def get_item(item_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
-        return await service.get_by_id(db, item_id)
+        item = await service.get_by_id(db, item_id)
+        # Tenancy check via parent Invoice (fetch invoice to check company_id)
+        from app.services.invoice_service import InvoiceService
+        inv_service = InvoiceService()
+        invoice = await inv_service.get_by_id(db, item.invoice_id)
+        
+        if current_user.role != "superadmin" and invoice.company_id != current_user.company_id:
+            raise HTTPException(status_code=403, detail="Não tens permissão para aceder a este item")
+            
+        return OperationResponse(
+            message="Item de fatura obtido com sucesso",
+            data=InvoiceItemResponse.model_validate(item)
+        )
     except NotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.get("/invoice-items", response_model=List[InvoiceItemResponse])
+@router.get("/invoice-items", response_model=OperationResponse)
 async def get_items(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return await service.get_all(db)
+    """Apenas superadmin pode listar todos os itens globalmente."""
+    if current_user.role != "superadmin":
+         raise HTTPException(status_code=403, detail="Utilize a rota de faturas para ver itens da sua empresa")
+         
+    items = await service.get_all(db)
+    return OperationResponse(
+        message="Itens listados com sucesso",
+        data=[InvoiceItemResponse.model_validate(i) for i in items]
+    )
 
 @router.put("/invoice-items/{item_id}", response_model=UpdatedResponse)
 async def update_item(item_id: int, data: InvoiceItemUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
