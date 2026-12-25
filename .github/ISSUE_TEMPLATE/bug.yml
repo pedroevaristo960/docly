@@ -1,0 +1,26 @@
+name: Erro
+description: Algo não funciona como devia
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Falhas de segurança não entram aqui:** segue o SECURITY.md. Não incluas tokens, chaves nem faturas reais."
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu e o que esperavas
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      description: Rota, pedido e resposta (com o error_code)
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão ou commit
+    validations:
+      required: true
