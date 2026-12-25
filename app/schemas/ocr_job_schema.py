@@ -1,30 +1,27 @@
-# schemas/ocr_job.py
-from pydantic import BaseModel
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.types import OCRJobStatus
 
 
-class OCRJobBase(BaseModel):
+class OCRJobCreate(BaseModel):
     document_id: int
-    status: str = "pending"
-
-
-class OCRJobCreate(OCRJobBase):
-    pass
+    status: OCRJobStatus = "pending"
 
 
 class OCRJobUpdate(BaseModel):
-    status: Optional[str] = None
-    error_message: Optional[str] = None
+    status: Optional[OCRJobStatus] = None
+    error_message: Optional[str] = Field(None, max_length=500)
     result_text: Optional[str] = None
 
 
-class OCRJobResponse(OCRJobBase):
+class OCRJobResponse(OCRJobCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    error_message: Optional[str]
-    result_text: Optional[str]
+    error_message: Optional[str] = None
+    result_text: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True

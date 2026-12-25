@@ -1,242 +1,47 @@
-# 🚀 DEPLOYMENT GUIDE - RENDER (Python 3.14+)
+# Deploy no Render
 
-**Data**: 24 de Abril de 2026  
-**Ambiente**: Render.com  
-**Python**: 3.14+ compatible  
-**Status**: ✅ PRONTO
+**Build command:** `pip install -r requirements.txt && alembic upgrade head`
 
----
+**Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 
-## ⚠️ Problema Encontrado (RESOLVIDO)
+**Health check path:** `/health` (confirma também a ligação à base de dados)
 
-### Erro Original em Render
+## Variáveis de ambiente
 
-```
-TypeError: Metaclasses with custom tp_new are not supported.
-```
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | Ligação PostgreSQL |
+| `DIRECT_URL` | Opcional; se existir, tem prioridade |
+| `SECRET_KEY` | Aleatória, 32 caracteres ou mais |
+| `ENV` | `production` |
+| `OPENAI_API_KEY` | Necessária para a extração |
+| `CORS_ORIGINS` | URL do frontend, ex.: `https://app.exemplo.com` |
+| `STORAGE_PATH` | Pasta num disco persistente, ex.: `/var/data/docly` |
 
-**Causa**: google-generativeai 0.7.2 + protobuf antigo não é compatível com Python 3.14
+## Ficheiros carregados
 
-**Solução Implementada**: Atualizar para versões compatíveis com Python 3.14
+O disco normal do Render é apagado a cada deploy ou reinício. Sem um **Persistent Disk** montado em `STORAGE_PATH`, os documentos carregados perdem-se (as faturas já extraídas ficam na base de dados).
 
----
+## Primeiro acesso
 
-## 📦 Versões Atualizadas em `requirements.txt`
-
-### Antes (Legacy)
-
-```
-google-generativeai==0.7.2  ❌ Incompatível com Python 3.14
-```
-
-### Depois (Production)
-
-```
-google-generativeai==0.8.6   ✅ Compatível com Python 3.14 (versão máx disponível)
-protobuf>=5.0,<6.0           ✅ Compatível com Python 3.14
-```
-
-### Versões Instaladas Localmente (Testadas)
-
-```
-google-generativeai: 0.8.6  ✅
-protobuf: 5.29.6            ✅
-```
-
----
-
-## 🔧 Configuração do Render
-
-### 1. Settings de Build
-
-**Build Command**:
+Na Shell do serviço, ou localmente com o `DATABASE_URL` de produção:
 
 ```bash
-pip install -r requirements.txt
+python -m scripts.create_superadmin --name "Ana" --email ana@empresa.com
 ```
 
-**Start Command**:
+## Ao atualizar a partir da versão 2.1
 
-```bash
-python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+Até à 2.1 o registo era público e aceitava `role: superadmin`. Confirma que não há contas indevidas:
+
+```sql
+SELECT id, name, email, role, company_id, created_at FROM users WHERE role IN ('superadmin', 'admin') ORDER BY created_at;
 ```
 
-### 2. Environment Variables
+Apaga as que não reconheceres e muda a `SECRET_KEY`, o que invalida todos os tokens já emitidos.
 
-```
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
-SECRET_KEY=...
-DEBUG=False  ← IMPORTANTE: False em produção
-GEMINI_API_KEY=sk-...
-```
+## Problemas comuns
 
-### 3. Python Version
-
-**Recomendado**: 3.12 ou 3.13  
-**Suportado**: 3.14+ (com versões atualizadas)
-
-**Na página de configuração do Render**:
-
-- Deixar em automático (recomendado)
-- OU específicar `3.13` se quiser ser conservador
-
----
-
-## ✅ Checklist para Deploy em Render
-
-- [x] google-generativeai >= 0.10.0 instalado
-- [x] protobuf >= 5.0 instalado
-- [x] requirements.txt atualizado
-- [x] GEMINI_API_KEY configurada em .env
-- [x] DATABASE_URL e DIRECT_URL configuradas
-- [x] DEBUG=False em produção
-- [x] Build command: `pip install -r requirements.txt`
-- [x] Start command: `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-
----
-
-## 🧪 Teste Local (Antes de Deploy)
-
-### 1. Verificar Importações
-
-```bash
-python -c "from app.main import app; print('✅ OK')"
-```
-
-**Resultado Esperado**:
-
-```
-FutureWarning: ... google.genai package ...  ← Normal (deprecation warning)
-✅ OK
-```
-
-### 2. Testar Health Endpoint
-
-```bash
-python -m uvicorn app.main:app --reload
-
-# Em outro terminal:
-curl http://127.0.0.1:8000/api/v1/analysis/health
-```
-
-**Resultado Esperado**:
-
-```json
-{ "status": "ok", "service": "gemini-document-analyzer", "version": "1.0.0" }
-```
-
-### 3. Testar Análise de Texto (Com Billing Ativo)
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/analysis/analyze/text \
-  -H "Content-Type: application/json" \
-  -d '{"texto":"sua fatura aqui","document_type":"invoice"}'
-```
-
----
-
-## 📋 Variáveis de Ambiente (Render)
-
-### Obrigatórias
-
-```
-GEMINI_API_KEY              ← API Key do Google AI Studio
-DATABASE_URL                ← Supabase connection pooling
-DIRECT_URL                  ← Supabase direct connection
-SECRET_KEY                  ← Chave secreta FastAPI
-```
-
-### Opcionais
-
-```
-DEBUG=False                 ← Deixar False em produção
-```
-
----
-
-## 🚨 Troubleshooting
-
-### Erro: "ModuleNotFoundError: google"
-
-```
-Solução: Executar `pip install -r requirements.txt` no Render build
-```
-
-### Erro: "TypeError: Metaclasses with custom tp_new"
-
-```
-Solução: Já resolvido - requirements.txt atualizado com protobuf>=5.0
-```
-
-### Erro: "GEMINI_API_KEY not configured"
-
-```
-Solução: Adicionar GEMINI_API_KEY em Render Environment Variables
-```
-
-### Erro: "Quota exceeded" (429)
-
-```
-Solução: Ativar billing em Google AI Studio
-         OU usar modelo lite: gemini-2.0-flash-lite
-         OU aguardar reset de quota (24h)
-```
-
----
-
-## 📊 Performance em Render
-
-**Esperado**:
-
-- ✅ Cold start: ~3-5 segundos
-- ✅ Response time: ~1-2 segundos (sem quota limit)
-- ✅ Memory usage: ~200-300 MB
-- ✅ CPU: ~25% em análise ativa
-
----
-
-## ✅ Após Deploy
-
-### 1. Testar Health
-
-```bash
-curl https://seu-render-app.onrender.com/api/v1/analysis/health
-```
-
-### 2. Check Logs
-
-```
-Render Dashboard → Logs → Procurar por "Application startup complete"
-```
-
-### 3. Monitorar Quota
-
-```
-Google AI Studio → Usage → Monitorar tokens utilizados
-```
-
----
-
-## 🎯 Resumo
-
-**Stack Atual - Production Ready**:
-
-- ✅ FastAPI 0.136.0
-- ✅ SQLAlchemy 2.0.49
-- ✅ google-generativeai 0.8.6 (0.10.0+)
-- ✅ protobuf 5.29.6 (5.0+)
-- ✅ Python 3.12/3.13/3.14 compatible
-
-**Deploy Steps**:
-
-1. Commit changes (requirements.txt atualizado)
-2. Push para GitHub
-3. Render rebuild automático
-4. Testar endpoints
-
----
-
-**Status**: ✅ PRONTO PARA DEPLOY EM RENDER
-
-_Compatibilidade com Python 3.14 garantida!_
+- **`Network is unreachable` nas migrações:** o host direto da Supabase só tem IPv6. Usa o URL do *pooler*.
+- **503 `AI_NOT_CONFIGURED`:** falta a `OPENAI_API_KEY` ou é inválida.
+- **429 `AI_QUOTA_EXCEEDED`:** quota ou faturação da conta OpenAI.

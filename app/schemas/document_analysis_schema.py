@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
@@ -38,6 +38,10 @@ class SimpleCompliance(BaseModel):
 class SimpleDocumentAnalysis(BaseModel):
     """Análise completa de documento — compatível com output do GPT-4.1-mini"""
     document_type: str = Field(..., description="invoice | receipt | unknown")
+    invoice_number: Optional[str] = Field(None, description="Número da fatura")
+    issue_date: Optional[str] = Field(None, description="Data de emissão (YYYY-MM-DD)")
+    due_date: Optional[str] = Field(None, description="Data de vencimento (YYYY-MM-DD)")
+    confidence: Optional[float] = Field(None, ge=0, le=1, description="Confiança global (0 a 1)")
     supplier: SimpleSupplier = Field(..., description="Informações do fornecedor")
     financial_summary: SimpleFinancialSummary = Field(..., description="Resumo financeiro")
     items: List[SimpleInvoiceItem] = Field(default_factory=list, description="Itens extraídos")
@@ -72,5 +76,4 @@ class DocumentAnalysisResponse(BaseModel):
     document_type: Optional[str] = Field(None, description="Tipo de documento")
     tokens_used: Optional[TokenUsage] = Field(None, description="Consumo de tokens")
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

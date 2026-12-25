@@ -4,10 +4,21 @@ Garante consistência e clareza nas respostas de API.
 """
 
 from typing import Generic, TypeVar, Optional, Any, Dict
-from pydantic import BaseModel, Field
-from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime, timezone
 
 T = TypeVar('T')
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Pagination(BaseModel):
+    page: int
+    limit: int
+    total: int = Field(..., description="Total de registos, em todas as páginas")
+    pages: int = Field(..., description="Número de páginas")
 
 
 class OperationResponse(BaseModel):
@@ -18,11 +29,10 @@ class OperationResponse(BaseModel):
     success: bool = Field(True, description="Indica sucesso da operação")
     message: str = Field(..., description="Mensagem descritiva da operação")
     data: Optional[Any] = Field(None, description="Dados resultantes da operação")
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Timestamp UTC da resposta")
+    pagination: Optional[Pagination] = Field(None, description="Presente nas listagens")
+    timestamp: datetime = Field(default_factory=_utcnow, description="Timestamp UTC da resposta")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class CreatedResponse(BaseModel):
@@ -33,11 +43,9 @@ class CreatedResponse(BaseModel):
     success: bool = Field(True, description="Sempre True para sucesso")
     message: str = Field(default="Recurso criado com sucesso", description="Mensagem de confirmação")
     data: Optional[Any] = Field(None, description="Recurso criado")
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Timestamp UTC da resposta")
+    timestamp: datetime = Field(default_factory=_utcnow, description="Timestamp UTC da resposta")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class UpdatedResponse(BaseModel):
@@ -48,11 +56,9 @@ class UpdatedResponse(BaseModel):
     success: bool = Field(True, description="Sempre True para sucesso")
     message: str = Field(default="Recurso atualizado com sucesso", description="Mensagem de confirmação")
     data: Optional[Any] = Field(None, description="Recurso atualizado")
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Timestamp UTC da resposta")
+    timestamp: datetime = Field(default_factory=_utcnow, description="Timestamp UTC da resposta")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class DeletedResponse(BaseModel):
@@ -64,12 +70,10 @@ class DeletedResponse(BaseModel):
     success: bool = Field(True, description="Sempre True para sucesso")
     message: str = Field(..., description="Mensagem descritiva (ex: 'Empresa apagada com sucesso')")
     deleted_id: int = Field(..., description="ID do recurso deletado")
-    deleted_at: datetime = Field(default_factory=datetime.utcnow, description="Timestamp da deleção")
+    deleted_at: datetime = Field(default_factory=_utcnow, description="Timestamp da deleção")
     resource_type: str = Field(..., description="Tipo de recurso deletado (ex: 'company', 'document')")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class ErrorResponse(BaseModel):
@@ -81,11 +85,9 @@ class ErrorResponse(BaseModel):
     message: str = Field(..., description="Descrição do erro")
     error_code: Optional[str] = Field(None, description="Código de erro interno")
     errors: Optional[Dict[str, Any]] = Field(None, description="Detalhes de validação por campo")
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Timestamp UTC da resposta")
+    timestamp: datetime = Field(default_factory=_utcnow, description="Timestamp UTC da resposta")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class BulkDeletedResponse(BaseModel):
@@ -96,9 +98,7 @@ class BulkDeletedResponse(BaseModel):
     message: str = Field(..., description="Mensagem descritiva")
     deleted_count: int = Field(..., description="Número de recursos deletados")
     deleted_ids: list[int] = Field(default_factory=list, description="IDs dos recursos deletados")
-    deleted_at: datetime = Field(default_factory=datetime.utcnow, description="Timestamp da deleção")
+    deleted_at: datetime = Field(default_factory=_utcnow, description="Timestamp da deleção")
     resource_type: str = Field(..., description="Tipo de recurso deletado")
 
-    class Config:
-        from_attributes = True
-        populate_by_name = True
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)

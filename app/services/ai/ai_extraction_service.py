@@ -1,77 +1,61 @@
 import logging
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
-from app.services.ai.prompt_builder import PromptBuilder
+from app.core.errors import AIResponseError
 from app.services.ai.model_router import ModelRouter
+from app.services.ai.prompt_builder import PromptBuilder
 from app.services.ai.validators import JSONValidator
 
 logger = logging.getLogger(__name__)
 
+
 class AIExtractionPipeline:
-    """
-    Main service layer for AI Document Extraction.
-    Coordinates Prompt building, Model routing, and JSON validation.
-    """
-    
+    """Constrói o prompt, chama o modelo e valida o JSON, repetindo se for inválido."""
+
+    MAX_ATTEMPTS = 3
+
     def __init__(self):
         self.prompt_builder = PromptBuilder()
         self.model_router = ModelRouter()
         self.validator = JSONValidator()
 
     async def process_document(
-        self, 
-        ocr_text: str, 
-        doc_type: str = "invoice", 
-        model_type: str = "qwen",
+        self,
+        ocr_text: str,
+        doc_type: str = "invoice",
+        model_type: str = "cost-optimized",
         context_history: str = "",
         user_feedback: str = "",
-        image_url: Optional[str] = None
+        image_url: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """
-        Process OCR text to extract structured data using AI.
-        Includes a retry mechanism if validation fails.
-        """
-        max_retries = 2
         base_prompt = self.prompt_builder.build_prompt(
-            ocr_text=ocr_text, 
-            context_history=context_history, 
-            user_feedback=user_feedback
+            ocr_text=ocr_text, context_history=context_history, user_feedback=user_feedback
         )
-        current_prompt = base_prompt
-        
-        for attempt in range(max_retries + 1):
-            try:
-                logger.info(f"Attempt {attempt + 1}/{max_retries + 1} for AI extraction.")
-                
-                # Call the AI model, optionally with an image
-                raw_response = await self.model_router.call_model(
-                    current_prompt, 
-                    model_type=model_type,
-                    image_url=image_url
-                )
-                
-                # Validate the response
-                is_valid, parsed_data, error_msg = self.validator.validate(raw_response, doc_type)
-                
-                if is_valid:
-                    return {
-                        "structured_json": parsed_data.model_dump(),
-                        "confidence": parsed_data.confidence,
-                        "model_used": model_type,
-                        "status": "success"
-                    }
-                else:
-                    logger.warning(f"Validation failed on attempt {attempt + 1}: {error_msg}")
-                    # Improve prompt with feedback for the next retry
-                    current_prompt = (
-                        f"{base_prompt}\n\n"
-                        f"IMPORTANT: Your previous attempt failed validation with the following error:\n{error_msg}\n"
-                        f"Please carefully fix the JSON output to comply with the required schema."
-                    )
-            
-            except Exception as e:
-                logger.error(f"Error during AI extraction attempt {attempt + 1}: {e}")
-                if attempt == max_retries:
-                    raise RuntimeError(f"AI Extraction failed after {max_retries + 1} attempts. Last error: {e}")
-                
-        raise ValueError(f"AI Extraction failed to produce valid data after {max_retries + 1} attempts.")
+        prompt = base_prompt
+        tokens_used = 0
+
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
+            # Falhas do fornecedor propagam-se logo: o SDK já repete as transitórias.
+            raw_response, tokens = await self.model_router.call_model(
+                prompt, model_type=model_type, image_url=image_url
+            )
+            tokens_used += tokens
+
+            is_valid, parsed, error = self.validator.validate(raw_response, doc_type)
+            if is_valid:
+                return {
+                    "structured_json": parsed.model_dump(),
+                    "confidence": parsed.confidence,
+                    "model_used": self.model_router.MODELS[model_type],
+                    "tokens_used": tokens_used,
+                    "status": "success",
+                }
+
+            logger.warning("Extração inválida (tentativa %d/%d): %s", attempt, self.MAX_ATTEMPTS, error)
+            prompt = (
+                f"{base_prompt}\n\n"
+                f"IMPORTANT: Your previous attempt failed validation with the following error:\n{error}\n"
+                f"Please carefully fix the JSON output to comply with the required schema."
+            )
+
+        raise AIResponseError("A IA não devolveu dados válidos. Tenta novamente")
