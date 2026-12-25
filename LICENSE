@@ -1,0 +1,120 @@
+LICENÇA PROPRIETÁRIA DOCLY
+Versão 1.0, 25 de dezembro de 2026
+
+Copyright (c) 2026 Pedro Tchandjangombe (https://github.com/pedroevaristo960).
+Todos os direitos reservados.
+
+Este projeto NÃO é open source. O acesso ao código não concede qualquer direito
+além dos que estão escritos nesta licença.
+
+
+1. DEFINIÇÕES
+
+"Titular": Pedro Tchandjangombe, proprietário do Software.
+"Software": o código-fonte, a documentação, os esquemas de base de dados, os
+prompts e os restantes ficheiros deste repositório, no todo ou em parte.
+"Utilizador": quem acede ao Software, o copia ou faz fork dele.
+"Trabalho Derivado": qualquer modificação, adaptação, tradução ou obra baseada
+no Software, incluindo as alterações feitas num fork.
+"Contribuição": qualquer material submetido ao Titular para inclusão no
+Software, por pull request, patch, issue ou outro meio.
+
+
+2. PROPRIEDADE
+
+O Software pertence exclusivamente ao Titular. Esta licença não vende nem
+transfere a propriedade do Software. Todos os direitos não concedidos
+expressamente ficam reservados.
+
+
+3. O QUE É PERMITIDO
+
+O Titular concede ao Utilizador uma autorização gratuita, pessoal, não
+exclusiva, intransmissível, não sublicenciável e revogável para, apenas:
+
+a) ler e estudar o Software;
+b) fazer fork do repositório dentro do GitHub e manter uma cópia local, com o
+   único fim de preparar Contribuições para o repositório original;
+c) executar e modificar essa cópia em ambiente local de desenvolvimento e
+   teste, para o mesmo fim.
+
+
+4. O QUE É PROIBIDO SEM AUTORIZAÇÃO ESCRITA DO TITULAR
+
+a) usar o Software ou Trabalhos Derivados em produção, em qualquer atividade
+   comercial ou no funcionamento interno de uma organização;
+b) vender, alugar, sublicenciar, publicar ou distribuir o Software ou
+   Trabalhos Derivados, exceto o fork no GitHub permitido na cláusula 3;
+c) disponibilizar o Software ou Trabalhos Derivados a terceiros como serviço,
+   alojado ou gerido (SaaS, API ou semelhante);
+d) usar o Software para criar ou melhorar um produto concorrente;
+e) usar o Software para treinar ou afinar modelos de inteligência artificial;
+f) remover ou alterar avisos de autoria, de copyright ou esta licença;
+g) apresentar o Software como obra própria ou usar o nome "Docly", o logótipo
+   ou a identidade do projeto de forma que sugira ligação ou aprovação.
+
+
+5. OBRIGAÇÕES DE QUEM FAZ FORK
+
+Quem fizer fork deve:
+
+a) manter este ficheiro LICENSE e todos os avisos de copyright, sem alterações;
+b) identificar de forma visível o projeto original e o Titular, com ligação a
+   https://github.com/pedroevaristo960/docly;
+c) manter o fork sob esta mesma licença, sem lhe aplicar outra;
+d) indicar as alterações feitas;
+e) apagar o fork e todas as cópias quando esta licença terminar.
+
+
+6. DIREITOS SOBRE AS ALTERAÇÕES
+
+6.1. Ao criar um Trabalho Derivado, o Utilizador concede ao Titular uma licença
+mundial, perpétua, irrevogável, gratuita, transmissível e sublicenciável para
+usar, modificar, distribuir e explorar comercialmente as suas alterações, sem
+obrigação de pagamento.
+
+6.2. As Contribuições submetidas ficam ainda sujeitas ao Acordo de Contribuição
+(CLA.md), que transfere para o Titular os respetivos direitos patrimoniais.
+
+6.3. Criar um Trabalho Derivado não dá ao Utilizador qualquer direito sobre o
+Software nem direito a explorar esse Trabalho Derivado.
+
+
+7. LICENÇA COMERCIAL
+
+Qualquer utilização não permitida na cláusula 3 exige um acordo escrito e
+prévio com o Titular, que pode recusá-lo ou sujeitá-lo a pagamento.
+
+
+8. COMPONENTES DE TERCEIROS E DIREITOS LEGAIS
+
+As dependências de terceiros continuam sujeitas às suas próprias licenças (ver
+THIRD_PARTY_NOTICES.md). Esta licença não limita os direitos que a lei atribui
+de forma imperativa, nem os que os Termos de Serviço do GitHub concedem aos
+utilizadores do GitHub quando o repositório é público.
+
+
+9. CESSAÇÃO
+
+Esta licença termina automaticamente se o Utilizador violar qualquer das suas
+cláusulas. O Titular pode também revogá-la a qualquer momento, por aviso
+escrito ou publicado no repositório. Terminada a licença, o Utilizador deve
+cessar o uso e apagar todas as cópias. As cláusulas 2, 4, 6, 8, 9, 10 e 11
+mantêm-se em vigor. O Titular pode exigir a reparação dos danos causados por
+qualquer violação, nos termos da lei.
+
+
+10. AUSÊNCIA DE GARANTIA E RESPONSABILIDADE
+
+O Software é fornecido "tal como está", sem garantias de qualquer tipo,
+expressas ou implícitas, incluindo a exatidão dos dados extraídos por
+inteligência artificial. Na máxima medida permitida por lei, o Titular não
+responde por quaisquer danos resultantes do uso do Software.
+
+
+11. DISPOSIÇÕES FINAIS
+
+Aplica-se a lei do país de residência do Titular, cujos tribunais são
+competentes, salvo norma imperativa em contrário. Se uma cláusula for inválida,
+as restantes mantêm-se e a inválida aplica-se na máxima medida permitida. A
+versão em português prevalece sobre qualquer tradução.

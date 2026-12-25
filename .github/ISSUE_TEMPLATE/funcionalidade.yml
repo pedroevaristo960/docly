@@ -1,0 +1,23 @@
+name: Proposta
+description: Sugerir uma funcionalidade ou melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Que problema resolve
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: checkboxes
+    id: direitos
+    attributes:
+      label: Direitos
+      options:
+        - label: Aceito que o Docly use esta proposta nos termos do CLA.md, sem pagamento.
+          required: true
