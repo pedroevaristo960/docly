@@ -1,78 +1,56 @@
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_db
-from app.core.security import get_current_user
-from app.models.user import User
+from fastapi import APIRouter, status
+
+from app.core.permissions import company_scope
+from app.routes.common import DB, CurrentUser, Page, page_response
+from app.schemas.invoice_item_schema import InvoiceItemCreate, InvoiceItemResponse, InvoiceItemUpdate
+from app.schemas.standard_responses import CreatedResponse, DeletedResponse, OperationResponse, UpdatedResponse
 from app.services.invoice_item_service import InvoiceItemService
-from app.schemas.invoice_item_schema import InvoiceItemCreate, InvoiceItemUpdate, InvoiceItemResponse
-from app.schemas.standard_responses import CreatedResponse, UpdatedResponse, DeletedResponse, OperationResponse
-from app.core.errors import NotFoundError
+from app.services.invoice_service import InvoiceService
 
-router = APIRouter(tags=["Invoice Items"])
+router = APIRouter(prefix="/invoice-items", tags=["Invoice Items"])
 service = InvoiceItemService()
+invoices = InvoiceService()
 
-@router.post("/invoice-items", response_model=CreatedResponse, status_code=status.HTTP_201_CREATED)
-async def create_item(data: InvoiceItemCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        item = await service.create(db, data)
-        return CreatedResponse(
-            message="Item de fatura criado com sucesso",
-            data=InvoiceItemResponse.model_validate(item)
-        )
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Erro ao criar item: {str(e)}")
 
-@router.get("/invoice-items/{item_id}", response_model=OperationResponse)
-async def get_item(item_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        item = await service.get_by_id(db, item_id)
-        # Tenancy check via parent Invoice (fetch invoice to check company_id)
-        from app.services.invoice_service import InvoiceService
-        inv_service = InvoiceService()
-        invoice = await inv_service.get_by_id(db, item.invoice_id)
-        
-        if current_user.role != "superadmin" and invoice.company_id != current_user.company_id:
-            raise HTTPException(status_code=403, detail="Não tens permissão para aceder a este item")
-            
-        return OperationResponse(
-            message="Item de fatura obtido com sucesso",
-            data=InvoiceItemResponse.model_validate(item)
-        )
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+@router.post("", response_model=CreatedResponse, status_code=status.HTTP_201_CREATED)
+async def create_item(data: InvoiceItemCreate, db: DB, current_user: CurrentUser):
+    await invoices.get_for_user(db, data.invoice_id, current_user)
+    obj = await service.create(db, data)
+    return CreatedResponse(message="Item de fatura criado com sucesso", data=InvoiceItemResponse.model_validate(obj))
 
-@router.get("/invoice-items", response_model=OperationResponse)
-async def get_items(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """Apenas superadmin pode listar todos os itens globalmente."""
-    if current_user.role != "superadmin":
-         raise HTTPException(status_code=403, detail="Utilize a rota de faturas para ver itens da sua empresa")
-         
-    items = await service.get_all(db)
-    return OperationResponse(
-        message="Itens listados com sucesso",
-        data=[InvoiceItemResponse.model_validate(i) for i in items]
+
+@router.get("", response_model=OperationResponse)
+async def get_items(
+    db: DB,
+    current_user: CurrentUser,
+    params: Page,
+    company_id: int | None = None,
+    invoice_id: int | None = None,
+):
+    """Superadmin vê tudo; os restantes apenas o que é da sua empresa."""
+    conditions = service.build_filters(
+        company_id=company_scope(current_user, company_id), invoice_id=invoice_id
     )
+    result = await service.get_page(db, *conditions, page=params.page, limit=params.limit)
+    return page_response("Itens listados com sucesso", InvoiceItemResponse, result, params)
 
-@router.put("/invoice-items/{item_id}", response_model=UpdatedResponse)
-async def update_item(item_id: int, data: InvoiceItemUpdate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        item = await service.update_by_id(db, item_id, data)
-        return UpdatedResponse(
-            message="Item de fatura atualizado com sucesso",
-            data=InvoiceItemResponse.model_validate(item)
-        )
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-@router.delete("/invoice-items/{item_id}", response_model=DeletedResponse, status_code=status.HTTP_200_OK)
-async def delete_item(item_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        await service.delete_by_id(db, item_id)
-        return DeletedResponse(
-            message="Item de fatura apagado com sucesso",
-            deleted_id=item_id,
-            resource_type="invoice_item"
-        )
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+@router.get("/{item_id}", response_model=OperationResponse)
+async def get_item(item_id: int, db: DB, current_user: CurrentUser):
+    obj = await service.get_for_user(db, item_id, current_user)
+    return OperationResponse(message="Item de fatura obtido com sucesso", data=InvoiceItemResponse.model_validate(obj))
+
+
+@router.put("/{item_id}", response_model=UpdatedResponse)
+async def update_item(item_id: int, data: InvoiceItemUpdate, db: DB, current_user: CurrentUser):
+    obj = await service.get_for_user(db, item_id, current_user)
+    obj = await service.update(db, obj, data)
+    return UpdatedResponse(message="Item de fatura atualizado com sucesso", data=InvoiceItemResponse.model_validate(obj))
+
+
+@router.delete("/{item_id}", response_model=DeletedResponse)
+async def delete_item(item_id: int, db: DB, current_user: CurrentUser):
+    await service.delete(db, await service.get_for_user(db, item_id, current_user))
+    return DeletedResponse(
+        message="Item de fatura apagado com sucesso", deleted_id=item_id, resource_type="invoice_item"
+    )

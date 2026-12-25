@@ -1,72 +1,48 @@
-# 🚀 Docly API
+# Docly API
 
-Backend profissional para gestão inteligente de documentos e extração de faturas usando IA.
+Backend para gestão de documentos e extração de faturas com IA: carregas um PDF ou imagem e obténs a fatura estruturada, pronta a rever e exportar.
 
-## 📖 Documentação Completa
+Guia de integração: [API_DOCUMENTATION.md](./API_DOCUMENTATION.md). Deploy: [RENDER_DEPLOYMENT_GUIDE.md](./RENDER_DEPLOYMENT_GUIDE.md).
 
-Para detalhes técnicos sobre todos os endpoints, payloads e exemplos de integração frontend, consulte o guia oficial:
+FastAPI, PostgreSQL (SQLAlchemy 2 assíncrono), Alembic, OpenAI, JWT.
 
-👉 **[API_DOCUMENTATION.md](./API_DOCUMENTATION.md)**
-
----
-
-## 🛠 Tecnologias
-
-- **Framework:** FastAPI
-- **Banco de Dados:** PostgreSQL (SQLAlchemy 2.0 Assíncrono)
-- **Migrações:** Alembic
-- **IA/OCR:** Gemini 1.5 Pro & Qwen2.5-VL
-- **Segurança:** JWT + Bcrypt
-
----
-
-## 🚀 Como Executar
-
-### 1. Configuração do Ambiente
+## Começar
 
 ```bash
-# Criar e ativar ambiente virtual
-python -m venv venv
-source venv/bin/activate
-
-# Instalar dependências
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
 
-### 2. Variáveis de Ambiente
-
-Crie um arquivo `.env` baseado no `.env.example`:
-
-```ini
-DATABASE_URL=postgresql+asyncpg://user:pass@localhost/dbname
-SECRET_KEY=sua_chave_secreta_aqui
-GEMINI_API_KEY=sua_api_key_gemini
-```
-
-### 3. Iniciar Servidor
-
-```bash
+cp .env.example .env             # preenche DATABASE_URL, SECRET_KEY e OPENAI_API_KEY
+alembic upgrade head
+python -m scripts.create_superadmin --name "Ana" --email ana@empresa.com
 uvicorn app.main:app --reload
 ```
 
----
+Abre `http://localhost:8000/docs`, carrega em **Authorize** e entra com essa conta. Depois cria uma empresa e os respetivos utilizadores.
 
-## 🏗 Estrutura do Projeto
+## Testes
 
-- `app/routes/`: Endpoints da API
-- `app/services/`: Lógica de negócio e serviços de IA
-- `app/models/`: Modelos do banco de dados (SQLAlchemy)
-- `app/schemas/`: Esquemas de validação (Pydantic)
-- `app/core/`: Configurações centrais e segurança
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
----
+Usam SQLite temporário e não contactam a OpenAI. Para correr em PostgreSQL define `TEST_DATABASE_URL` com uma base **descartável**: as tabelas são apagadas a cada teste.
 
-## 🔗 Links Úteis
+## Estrutura
 
-- **Swagger UI:** `http://localhost:8000/docs`
-- **ReDoc:** `http://localhost:8000/redoc`
-- **Health Check:** `GET /`
+```
+app/
+  core/          configuração, base de dados, segurança, permissões, erros, ficheiros
+  models/        tabelas
+  schemas/       validação e formato das respostas
+  repositories/  acesso a dados
+  services/      regras de negócio (CRUDService é a base comum); ai/ fala com os modelos
+  routes/        endpoints
+alembic/         migrações
+scripts/         create_superadmin; manual/ tem scripts antigos de experimentação
+tests/
+```
 
----
-
-**Versão:** 2.0.0 (Abril 2026)
+O isolamento entre empresas está em `app/core/permissions.py`. Ao criar um recurso novo, usa `service.get_for_user(...)` nas rotas em vez de `get_by_id`.

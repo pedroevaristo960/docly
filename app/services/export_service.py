@@ -3,6 +3,7 @@ Serviço de exportação de faturas em PDF e Excel.
 """
 
 import io
+from xml.sax.saxutils import escape
 from decimal import Decimal
 from datetime import datetime
 from typing import List, Optional
@@ -10,6 +11,15 @@ from typing import List, Optional
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.company import Company
+
+
+def _totals_by_currency(invoices: List[Invoice]) -> dict[str, Decimal]:
+    """Somar moedas diferentes não faz sentido: um total por moeda."""
+    totals: dict[str, Decimal] = {}
+    for invoice in invoices:
+        key = invoice.currency or "-"
+        totals[key] = totals.get(key, Decimal(0)) + invoice.total
+    return totals
 
 
 class ExportService:
@@ -56,7 +66,7 @@ class ExportService:
         header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
         header_font = Font(bold=True, color="FFFFFF", size=11)
         title_font = Font(bold=True, size=14)
-        currency_format = "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)"
+        currency_format = "#,##0.00"
         date_format = "dd/mm/yyyy"
         border = Border(
             left=Side(style="thin"),
@@ -75,7 +85,7 @@ class ExportService:
 
         # Cabeçalhos
         headers = ["ID", "Empresa", "Fornecedor", "Nº Fatura", "Data Emissão", 
-                   "Vencimento", "Subtotal", "Imposto", "Desconto", "Total", "Status"]
+                   "Vencimento", "Subtotal", "Imposto", "Desconto", "Total", "Status", "Moeda"]
         
         for col, header in enumerate(headers, 1):
             cell = ws.cell(row=row, column=col, value=header)
@@ -87,8 +97,6 @@ class ExportService:
         row += 1
 
         # Dados
-        total_sum = Decimal(0)
-        
         for invoice in invoices:
             ws.cell(row=row, column=1, value=invoice.id)
             ws.cell(row=row, column=2, value=invoice.company_id)
@@ -101,6 +109,7 @@ class ExportService:
             ws.cell(row=row, column=9, value=float(invoice.discount or 0))
             ws.cell(row=row, column=10, value=float(invoice.total))
             ws.cell(row=row, column=11, value=str(invoice.status.value if hasattr(invoice.status, "value") else invoice.status))
+            ws.cell(row=row, column=12, value=invoice.currency or "-")
 
             # Formatar colunas monetárias
             for col in [7, 8, 9, 10]:
@@ -115,16 +124,22 @@ class ExportService:
                 ws.cell(row=row, column=col).border = border
                 ws.cell(row=row, column=col).alignment = Alignment(horizontal="right" if col > 2 else "left")
 
-            total_sum += invoice.total
+            # Texto vindo de documentos externos nunca pode ser lido como fórmula.
+            for col in (3, 4):
+                ws.cell(row=row, column=col).data_type = "s"
+
             row += 1
 
         # Linha de totais
         row += 1
-        ws.cell(row=row, column=9, value="TOTAL:").font = Font(bold=True)
-        total_cell = ws.cell(row=row, column=10, value=float(total_sum))
-        total_cell.font = Font(bold=True)
-        total_cell.number_format = currency_format
-        total_cell.fill = PatternFill(start_color="E7E6E6", end_color="E7E6E6", fill_type="solid")
+        for currency, total in _totals_by_currency(invoices).items():
+            ws.cell(row=row, column=9, value="TOTAL:").font = Font(bold=True)
+            total_cell = ws.cell(row=row, column=10, value=float(total))
+            total_cell.font = Font(bold=True)
+            total_cell.number_format = currency_format
+            total_cell.fill = PatternFill(start_color="E7E6E6", end_color="E7E6E6", fill_type="solid")
+            ws.cell(row=row, column=12, value=currency).font = Font(bold=True)
+            row += 1
 
         # Ajustar largura de colunas
         ws.column_dimensions["A"].width = 8
@@ -182,7 +197,7 @@ class ExportService:
                 spaceAfter=6,
                 fontName="Helvetica-Bold"
             )
-            elements.append(Paragraph(f"{company.name} - Relatório de Faturas", title_style))
+            elements.append(Paragraph(f"{escape(company.name)} - Relatório de Faturas", title_style))
             elements.append(Spacer(1, 0.2*inch))
 
         # Data geração
@@ -196,20 +211,22 @@ class ExportService:
         elements.append(Paragraph(f"Gerado em: {datetime.now().strftime('%d/%m/%Y às %H:%M')}", date_style))
         elements.append(Spacer(1, 0.15*inch))
 
+        cell_style = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=9, alignment=1)
+
         # Tabela de dados
         data = [["ID", "Fornecedor", "Nº Fatura", "Data", "Total", "Status"]]
         
         for invoice in invoices:
             data.append([
                 str(invoice.id),
-                invoice.supplier_name or "-",
-                invoice.invoice_number or "-",
+                Paragraph(escape(invoice.supplier_name or "-"), cell_style),
+                Paragraph(escape(invoice.invoice_number or "-"), cell_style),
                 ExportService.format_date(invoice.issue_date),
-                f"${ExportService.format_currency(invoice.total)}",
+                f"{ExportService.format_currency(invoice.total)} {invoice.currency or ''}".strip(),
                 str(invoice.status.value if hasattr(invoice.status, "value") else invoice.status),
             ])
 
-        table = Table(data, colWidths=[1.2*cm, 4*cm, 2.5*cm, 2.2*cm, 2*cm, 2.5*cm])
+        table = Table(data, colWidths=[1.2*cm, 5*cm, 3.2*cm, 2.2*cm, 3.6*cm, 2.6*cm])
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E78")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
@@ -228,7 +245,6 @@ class ExportService:
 
         # Rodapé com total
         elements.append(Spacer(1, 0.3*inch))
-        total_sum = sum(inv.total for inv in invoices)
         footer_style = ParagraphStyle(
             "FooterStyle",
             parent=styles["Normal"],
@@ -237,7 +253,10 @@ class ExportService:
             fontName="Helvetica-Bold",
             alignment=2
         )
-        elements.append(Paragraph(f"<b>Total Geral: ${ExportService.format_currency(total_sum)}</b>", footer_style))
+        for currency, total in _totals_by_currency(invoices).items():
+            elements.append(
+                Paragraph(f"<b>Total: {ExportService.format_currency(total)} {escape(currency)}</b>", footer_style)
+            )
 
         # Gerar PDF
         doc.build(elements)

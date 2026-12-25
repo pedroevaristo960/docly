@@ -1,4 +1,5 @@
 from typing import TypeVar, Generic, Type, Any
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -18,9 +19,19 @@ class BaseRepository(Generic[ModelType]):
         result = await db.execute(select(self.model).filter(self.model.id == id))
         return result.scalars().first()
 
-    async def get_all(self, db: AsyncSession) -> list[ModelType]:
-        result = await db.execute(select(self.model))
-        return result.scalars().all()
+    async def get_page(
+        self, db: AsyncSession, *conditions, page: int = 1, limit: int = 50
+    ) -> tuple[list[ModelType], int]:
+        """Devolve (registos da página, total), do mais recente para o mais antigo."""
+        total = await db.scalar(select(func.count()).select_from(self.model).where(*conditions))
+        result = await db.execute(
+            select(self.model)
+            .where(*conditions)
+            .order_by(self.model.id.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+        )
+        return list(result.scalars().all()), total or 0
 
     async def update(self, db: AsyncSession, db_obj: ModelType) -> ModelType:
         await db.commit()

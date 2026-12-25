@@ -32,7 +32,7 @@ class StrictExtractionSchema(BaseModel):
     total: Optional[float] = Field(default=None, description="Total amount")
     items: List[StrictInvoiceItemSchema] = Field(default_factory=list, description="List of extracted items")
     validation: ValidationSchema = Field(..., description="Self-validation metadata")
-    confidence: float = Field(..., description="Overall confidence score (0.0 to 1.0)")
+    confidence: float = Field(..., ge=0, le=1, description="Overall confidence score (0.0 to 1.0)")
     confidence_reason: str = Field(..., description="Reasoning behind the confidence score")
     learning_signals: LearningSignalsSchema = Field(..., description="Simulated learning signals")
 

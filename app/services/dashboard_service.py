@@ -1,207 +1,92 @@
-"""
-Serviço de Dashboard e Analytics.
-"""
-
-from decimal import Decimal
-from datetime import datetime
+"""Indicadores e estatísticas das faturas. `company_id=None` abrange todas as empresas."""
+from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-from sqlalchemy import func, and_
 
-from app.models.invoice import Invoice, InvoiceStatus
-from app.models.company import Company
+from app.models.invoice import Invoice
+from app.schemas.response_formatters import format_currency
+
+MONTHS = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+]
+
+
+def _scope(company_id: int | None) -> list:
+    return [] if company_id is None else [Invoice.company_id == company_id]
 
 
 class DashboardService:
-    """Serviço para gerar dados de dashboard e analytics."""
-
     @staticmethod
-    async def get_summary(db: AsyncSession, company_id: int | None = None):
-        """
-        Obter resumo de faturas (totalizações, contagens, etc).
-        
-        Args:
-            db: Sessão do banco
-            company_id: Se especificado, filtrar por empresa
-        
-        Returns:
-            Dict com resumo de dados
-        """
-        query = select(Invoice)
-        if company_id:
-            query = query.where(Invoice.company_id == company_id)
-
-        result = await db.execute(query)
-        invoices = result.scalars().all()
-
-        # Calcular totais
-        total_invoices = len(invoices)
-        total_value = Decimal(0)
-        status_counts = {}
-
-        for invoice in invoices:
-            total_value += invoice.total
-            status = str(invoice.status.value if hasattr(invoice.status, "value") else invoice.status)
-            status_counts[status] = status_counts.get(status, 0) + 1
-
-        # Invoices verificadas
-        verified_count = sum(1 for inv in invoices if inv.is_verified)
-
-        # Média por fatura
-        avg_invoice_value = float(total_value) / total_invoices if total_invoices > 0 else 0
-
+    async def get_summary(db: AsyncSession, company_id: int | None = None) -> dict:
+        scope = _scope(company_id)
+        total, value, average = (
+            await db.execute(
+                select(func.count(Invoice.id), func.sum(Invoice.total), func.avg(Invoice.total)).where(*scope)
+            )
+        ).one()
+        verified = await db.scalar(select(func.count(Invoice.id)).where(*scope, Invoice.is_verified.is_(True)))
+        by_currency = await db.execute(
+            select(Invoice.currency, func.count(Invoice.id), func.sum(Invoice.total))
+            .where(*scope)
+            .group_by(Invoice.currency)
+            .order_by(Invoice.currency)
+        )
         return {
-            "total_invoices": total_invoices,
-            "total_value": f"{float(total_value):.2f}",
-            "avg_invoice_value": f"{avg_invoice_value:.2f}",
-            "verified": verified_count,
-            "pending_verification": total_invoices - verified_count,
-            "status_breakdown": status_counts,
+            "total_invoices": total,
+            "total_value": format_currency(value or 0),
+            "avg_invoice_value": format_currency(average or 0),
+            "verified": verified,
+            "pending_verification": total - verified,
+            "status_breakdown": await DashboardService.get_status_distribution(db, company_id),
+            # total_value soma moedas diferentes; este detalhe permite apresentá-las separadas.
+            "totals_by_currency": [
+                {"currency": currency or None, "invoice_count": count, "total_value": format_currency(amount)}
+                for currency, count, amount in by_currency
+            ],
         }
 
     @staticmethod
-    async def get_monthly_trend(db: AsyncSession, year: int, company_id: int | None = None):
-        """
-        Obter trend mensal de faturas.
-        
-        Args:
-            db: Sessão do banco
-            year: Ano para filtrar
-            company_id: Se especificado, filtrar por empresa
-        
-        Returns:
-            Lista com dados por mês
-        """
-        query = select(
-            func.month(Invoice.issue_date).label("month"),
-            func.count(Invoice.id).label("count"),
-            func.sum(Invoice.total).label("total_value")
+    async def get_monthly_trend(db: AsyncSession, year: int, company_id: int | None = None) -> list[dict]:
+        month = extract("month", Invoice.issue_date)
+        rows = await db.execute(
+            select(month, func.count(Invoice.id), func.sum(Invoice.total))
+            .where(*_scope(company_id), extract("year", Invoice.issue_date) == year)
+            .group_by(month)
+            .order_by(month)
         )
-
-        conditions = [
-            func.year(Invoice.issue_date) == year,
-            Invoice.issue_date.isnot(None)
+        return [
+            {
+                "month": int(number),
+                "month_name": MONTHS[int(number) - 1],
+                "invoice_count": count,
+                "total_value": format_currency(value or 0),
+            }
+            for number, count, value in rows
         ]
 
-        if company_id:
-            conditions.append(Invoice.company_id == company_id)
-
-        query = query.where(and_(*conditions))
-        query = query.group_by(func.month(Invoice.issue_date))
-        query = query.order_by(func.month(Invoice.issue_date))
-
-        result = await db.execute(query)
-        rows = result.all()
-
-        # Formatar resposta
-        months_data = []
-        for row in rows:
-            months_data.append({
-                "month": row.month,
-                "month_name": self._get_month_name(row.month),
-                "invoice_count": row.count,
-                "total_value": f"{float(row.total_value or 0):.2f}",
-            })
-
-        return months_data
-
     @staticmethod
-    async def get_top_suppliers(db: AsyncSession, limit: int = 10, company_id: int | None = None):
-        """
-        Obter top fornecedores por valor total.
-        
-        Args:
-            db: Sessão do banco
-            limit: Número de fornecedores a retornar
-            company_id: Se especificado, filtrar por empresa
-        
-        Returns:
-            Lista de fornecedores com totalizações
-        """
-        query = select(
-            Invoice.supplier_name,
-            func.count(Invoice.id).label("invoice_count"),
-            func.sum(Invoice.total).label("total_value"),
-            func.avg(Invoice.total).label("avg_value")
+    async def get_top_suppliers(db: AsyncSession, limit: int = 10, company_id: int | None = None) -> list[dict]:
+        total = func.sum(Invoice.total)
+        rows = await db.execute(
+            select(Invoice.supplier_name, func.count(Invoice.id), total, func.avg(Invoice.total))
+            .where(*_scope(company_id), Invoice.supplier_name.is_not(None))
+            .group_by(Invoice.supplier_name)
+            .order_by(total.desc())
+            .limit(limit)
         )
-
-        conditions = [Invoice.supplier_name.isnot(None)]
-
-        if company_id:
-            conditions.append(Invoice.company_id == company_id)
-
-        query = query.where(and_(*conditions))
-        query = query.group_by(Invoice.supplier_name)
-        query = query.order_by(func.sum(Invoice.total).desc())
-        query = query.limit(limit)
-
-        result = await db.execute(query)
-        rows = result.all()
-
-        # Formatar resposta
-        suppliers = []
-        for row in rows:
-            suppliers.append({
-                "supplier_name": row.supplier_name,
-                "invoice_count": row.invoice_count,
-                "total_value": f"{float(row.total_value or 0):.2f}",
-                "avg_value": f"{float(row.avg_value or 0):.2f}",
-            })
-
-        return suppliers
+        return [
+            {
+                "supplier_name": name,
+                "invoice_count": count,
+                "total_value": format_currency(value or 0),
+                "avg_value": format_currency(average or 0),
+            }
+            for name, count, value, average in rows
+        ]
 
     @staticmethod
-    async def get_status_distribution(db: AsyncSession, company_id: int | None = None):
-        """
-        Obter distribuição de status de faturas.
-        
-        Args:
-            db: Sessão do banco
-            company_id: Se especificado, filtrar por empresa
-        
-        Returns:
-            Dict com contagem por status
-        """
-        query = select(
-            Invoice.status,
-            func.count(Invoice.id).label("count")
+    async def get_status_distribution(db: AsyncSession, company_id: int | None = None) -> dict[str, int]:
+        rows = await db.execute(
+            select(Invoice.status, func.count(Invoice.id)).where(*_scope(company_id)).group_by(Invoice.status)
         )
-
-        conditions = []
-        if company_id:
-            conditions.append(Invoice.company_id == company_id)
-
-        if conditions:
-            query = query.where(and_(*conditions))
-
-        query = query.group_by(Invoice.status)
-
-        result = await db.execute(query)
-        rows = result.all()
-
-        # Formatar resposta
-        distribution = {}
-        for row in rows:
-            status = str(row.status.value if hasattr(row.status, "value") else row.status)
-            distribution[status] = row.count
-
-        return distribution
-
-    @staticmethod
-    def _get_month_name(month: int) -> str:
-        """Converter número do mês em nome em português."""
-        months = {
-            1: "Janeiro",
-            2: "Fevereiro",
-            3: "Março",
-            4: "Abril",
-            5: "Maio",
-            6: "Junho",
-            7: "Julho",
-            8: "Agosto",
-            9: "Setembro",
-            10: "Outubro",
-            11: "Novembro",
-            12: "Dezembro",
-        }
-        return months.get(month, f"Mês {month}")
+        return {getattr(status, "value", str(status)): count for status, count in rows}

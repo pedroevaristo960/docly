@@ -1,6 +1,11 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from sqlalchemy import text
 
+from app.core.config import get_settings
+from app.core.error_handlers import register_error_handlers
+from app.routes.common import DB
 from app.routes.ai_extraction_routes import router as ai_extraction_router
 from app.routes.company_routes import router as company_router
 from app.routes.document_routes import router as document_router
@@ -16,9 +21,20 @@ from app.routes.model_selection_routes import router as model_selection_router
 
 app = FastAPI(
     title="Docly API",
-    version="1.0.0",
-    description="Backend limpo e escalável com FastAPI + SQLAlchemy"
+    version="2.2.0",
+    description="Gestão de documentos e extração de faturas com IA. "
+    "Carrega em **Authorize** e entra com o teu email e password.",
 )
+
+# A autenticação é por header (Bearer), não por cookies: não precisa de credentials.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
+register_error_handlers(app)
 
 # 🔗 Rotas
 app.include_router(ai_extraction_router, prefix="/api")
@@ -47,3 +63,10 @@ def root():
 @app.head("/")
 def root_head():
     return Response(status_code=200)
+
+
+@app.get("/health", tags=["Health"])
+async def health(db: DB):
+    """Confirma que a API responde e que a base de dados está acessível."""
+    await db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "ok"}
